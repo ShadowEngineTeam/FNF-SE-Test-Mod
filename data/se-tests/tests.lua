@@ -46,6 +46,13 @@ function onTimerCompleted(tag, loops, left) got['timer '..tag] = {loops, left} e
 function onSoundFinished(tag) got['sound '..tag] = true end
 function onVideoFinished(tag) got['video '..tag] = true seHook('onVideoFinished') end
 function onEvent(name, v1, v2) got['event '..name] = {v1, v2} end
+function onCustomSubstateCreate(name) got.custom = name..' create' end
+function onCustomSubstateCreatePost() got.custom = got.custom..' post' end
+function onCustomSubstateUpdate(_, elapsed)
+	if not got.custom:find('update') then got.custom = got.custom..' update' end
+	seStep(elapsed) -- As the song is paused
+end
+function onCustomSubstateDestroy() got.custom = got.custom..' destroy' end
 function seEcho(value) return value end
 function seStarted(tag) got['start '..tag] = true end
 function seCall(value) return seFromHx and seFromHx(value) end
@@ -237,6 +244,58 @@ for _, v in {1, 1.5, -7, 123456789012, 'text', '', 'çığ 日本', true, false}
 T('tables through Haxe and back', function() return runHaxeCode('return v;', {v = {a = 1, b = {c = 'x', d = {1, 2}}}}) end, {a = 1, b = {c = 'x', d = {1, 2}}})
 T('debugPrint', function() debugPrint('SE Tests: debugPrint', 'LIME') return true end, true)
 T('changeDiscordPresence', function() if changeDiscordPresence then changeDiscordPresence('SE Tests', 'running') changeDiscordClientID() end return true end, true)
+----------------------------------------------------------------- mods made for Psych Engine 0.6.3
+T('0.6.3: ClientPrefs', function() local a = getPropertyFromClass('ClientPrefs', 'downScroll') setPropertyFromClass('ClientPrefs', 'downScroll', not a) local b = getPropertyFromClass('backend.ClientPrefs', 'data.downScroll') setPropertyFromClass('ClientPrefs', 'downScroll', a) return {b == not a, type(getPropertyFromClass('ClientPrefs', 'globalAntialiasing')), type(getPropertyFromClass('ClientPrefs', 'keyBinds', true))} end, {true, 'boolean', 'table'})
+T('0.6.3: classes without a package', function() return {getPropertyFromClass('PlayState', 'curStage'), type(getPropertyFromClass('Conductor', 'stepCrochet')), getPropertyFromClass('GameOverSubstate', 'loopSoundName'), getPropertyFromClass('states.GameOverSubstate', 'loopSoundName'), getPropertyFromClass('Note', 'swagWidth'), callMethodFromClass('CoolUtil', 'capitalize', {'abc'})} end, {'se-stage', 'number', 'gameOver', 'gameOver', 112, 'Abc'})
+T('0.6.3: camFollowPos', function() setProperty('camFollowPos.x', 500) setProperty('camFollowPos.y', 400) return {getProperty('camFollowPos.x'), getProperty('camGame.scroll.x') + screenWidth / 2, getProperty('camFollowPos.y')} end, {500, 500, 400})
+T('0.6.3: healthBarBG/timeBarBG', function() setProperty('healthBarBG.alpha', 0.5) setProperty('timeBarBG.visible', false) local r = {getProperty('healthBar.bg.alpha'), getProperty('timeBar.bg.visible')} setProperty('healthBarBG.alpha', 1) setProperty('timeBarBG.visible', true) return r end, {0.5, false})
+W('0.6.3: tween of healthBarBG', function() doTweenAlpha('bgt', 'healthBarBG', 0.25, 0.05, 'linear') end, 0.4, function() local a = getProperty('healthBarBG.alpha') setProperty('healthBarBG.alpha', 1) return a end, 0.25)
+T('0.6.3: sicks, goods, bads, shits', function() setProperty('sicks', 7) return {getProperty('sicks'), type(getProperty('goods')), type(getProperty('bads')), type(getProperty('shits'))} end, {7, 'number', 'number', 'number'})
+T('0.6.3: debugPrint with more texts', function() debugPrint('SE ', 'Tests ', 1, ' ', true) return runHaxeCode('for (t in game.luaDebugGroup.members) if (t != null && t.text == "SE Tests 1 true") return true; return false;') end, true)
+T('0.6.3: order around the HUD', function()
+	sprite('hud1') local strums = getObjectOrder('strumLineNotes') setObjectOrder('hud1', strums)
+	local below = getObjectOrder('hud1') < getObjectOrder('strumLineNotes')
+	setObjectOrder('hud1', getObjectOrder('healthBar') + 1)
+	return {below, getObjectOrder('hud1') > getObjectOrder('healthBar'), getObjectOrder('strumLineNotes') > getObjectOrder('gfGroup')}
+end, {true, true, true})
+T('0.6.3: behind and in front of another object', function()
+	for _, t in {'o1', 'o2', 'o3'} do sprite(t) end
+	local function order() local l = {'o1', 'o2', 'o3'} table.sort(l, function(a, b) return callMethod('members.indexOf', {instanceArg(a)}) < callMethod('members.indexOf', {instanceArg(b)}) end) return table.concat(l, ' ') end
+	setObjectOrder('o3', getObjectOrder('o2')) local a = order()
+	setObjectOrder('o1', getObjectOrder('o2')) return {a, order()}
+end, {'o1 o3 o2', 'o3 o2 o1'})
+T('0.6.3: moving a part of the HUD', function() setObjectOrder('scoreTxt', getObjectOrder('hud1') + 1) return {getObjectOrder('scoreTxt') > getObjectOrder('hud1'), runHaxeCode('return game.scoreTxt.camera == game.camHUD;'), runHaxeCode('return game.members.indexOf(game.scoreTxt) >= 0;')} end, {true, true, true})
+T('0.6.3: LuaJIT libraries', function() return {bit.band(6, 3), bit.bor(4, 1), bit.lshift(1, 31), debug.getinfo(1).short_src:find('tests') ~= nil, type(collectgarbage('count')), io.open('x') == nil, os.execute('x') == nil} end, {2, 5, -2147483648, true, 'number', true, true})
+T('0.6.3: skins with colors of their own', function()
+	local note = 'var n = Note.getNote(0, 1); '
+	return runHaxeCode(note..'var a = n.rgbShader.enabled; n.texture = "NOTE_assets"; var b = n.rgbShader.enabled; n.texture = "noteSkins/NOTE_assets"; var c = n.rgbShader.enabled; n.destroy(); return [a, b, c];')
+end, {true, false, true})
+T('0.6.3: strums and colorSwap', function()
+	local before = getPropertyFromGroup('playerStrums', 0, 'texture')
+	setPropertyFromGroup('playerStrums', 0, 'texture', 'NOTE_assets') setPropertyFromGroup('playerStrums', 0, 'colorSwap.hue', 0.5)
+	local r = {getPropertyFromGroup('playerStrums', 0, 'useRGBShader'), getPropertyFromGroup('playerStrums', 0, 'colorSwap.hue')}
+	setPropertyFromGroup('playerStrums', 0, 'texture', before)
+	r[3] = getPropertyFromGroup('playerStrums', 0, 'useRGBShader')
+	return r
+end, {false, 0.5, true})
+W('tweens without an ease', function() doTweenX('ne', 'p', 44, 0.05) noteTweenAngle('nn', 4, 10, 0.05) end, 0.4, function() local a = getPropertyFromGroup('strumLineNotes', 4, 'angle') setPropertyFromGroup('strumLineNotes', 4, 'angle', 0) return {getProperty('p.x'), a} end, {44, 10})
+W('openCustomSubstate', function() makeLuaSprite('cs') makeGraphic('cs', 10, 10) openCustomSubstate('seSub', true) end, 0.6, function() return {got.custom, insertToCustomSubstate('cs'), getProperty('paused')} end, {'seSub create post update', true, true})
+W('closeCustomSubstate', function() closeCustomSubstate() end, 0.5, function() return {got.custom:sub(-7), getProperty('paused'), closeCustomSubstate()} end, {'destroy', false, false})
+----------------------------------------------------------------- mods made for Psych Engine 1.0
+T('1.0: camera scroll', function() setCameraScroll(640, 360) addCameraScroll(10, 5) return {getCameraScrollX(), getCameraScrollY()} end, {650, 365})
+T('1.0: camera follow point', function() setCameraFollowPoint(300, 200) addCameraFollowPoint(1, 2) return {getCameraFollowX(), getCameraFollowY(), getProperty('camFollow.x')} end, {301, 202, 301})
+T('1.0: loadMultipleFrames', function() makeLuaSprite('mf') loadMultipleFrames('mf', {'setest', 'alphabet'}) return getProperty('mf.frames.frames.length') > 4 end, true)
+T('1.0: animation indices in tables', function() sheet('it') addAnimationByIndices('it', 'x', 'jump', {0, 1}, 24) playAnim('it', 'x') return getProperty('it.animation.curAnim.numFrames') end, 2)
+T('1.0: makeFlxAnimateSprite/loadAnimateAtlas', function() makeFlxAnimateSprite('fa', 5, 6) loadAnimateAtlas('fa', 'characters/BOYFRIEND') addAnimationBySymbol('fa', 'idle', 'BF idle dance', 24, true) playAnim('fa', 'idle') return {getProperty('fa.x'), getProperty('fa.anim.curAnim.name')} end, {5, 'idle'})
+T('1.0: removeFromGroup by tag', function() makeLuaSprite('gt') addToGroup('grpNoteSplashes', 'gt') local n = getProperty('grpNoteSplashes.length') removeFromGroup('grpNoteSplashes', -1, 'gt', false) return {n - getProperty('grpNoteSplashes.length'), luaSpriteExists('gt')} end, {1, true})
+T('1.0: values that are objects', function() setProperty('p.camera', instanceArg('camOther'), false, true) return runHaxeCode("return game.modchartSprites.get('p').camera == game.camOther;") end, true)
+T('1.0: arguments that can be left out', function() makeLuaText('lt') triggerEvent('Hey!') startTween('nt', 'p', {x = 1}, 0.01) return {getTextString('lt'), mouseClicked(), type(getMouseX())} end, {'', false, 'number'})
+T('1.0: variables', function() return {type(deaths), modFolder ~= nil, type(totalPlayed), type(totalNotesHit), type(scoreZoom), loadedSongName, difficultyNameTranslation == difficultyName} end, {'number', true, 'number', 'number', 'boolean', 'SE Tests', true})
+T('1.0: updateScoreText', function() setScore(1234) updateScoreText() return getTextString('scoreTxt'):find('1,?234') ~= nil end, true)
+T('1.0: no achievements or translations here', function() return {achievementExists('x'), unlockAchievement('x'), isAchievementUnlocked('x'), getAchievementScore('x'), setAchievementScore('x', 1), addAchievementScore('x', 1), getTranslationPhrase('k', 'Hi {1}', {'you'}), getFileTranslation('f')} end, {false, false, false, 0, 0, 0, 'Hi you', 'f'})
+----------------------------------------------------------------- engine
+T('changeNoteSkin', function() local before = getPropertyFromGroup('opponentStrums', 0, 'texture') changeNoteSkin(false, 'NOTE_assets') local a = getPropertyFromGroup('opponentStrums', 0, 'texture') changeNoteSkin(false, before) return {a, getPropertyFromGroup('opponentStrums', 0, 'texture') == before} end, {'NOTE_assets', true})
+W('setSongTime', function() got.time = getSongPosition() + 3000 setSongTime(got.time) end, 0.3, function() return getSongPosition() >= got.time - 50 end, true)
 ----------------------------------------------------------------- videos
 if playLuaVideoSprite then
 	W('playLuaVideoSprite', function() playLuaVideoSprite('v', 'setest', 0, 0, true) end, 1.5, function() return {luaVideoExists('v'), isLuaVideoPlaying('v'), getLuaVideoDuration('v') > 0, getLuaVideoTime('v') > 0} end, {true, true, true, true})
@@ -289,7 +348,7 @@ function onTimerCompleted(tag, loops, left)
 end
 
 local function finish(test, check) local ok, result = pcall(check) judge(test.name, ok, result, test.want) end
-function onUpdate(elapsed)
+function seStep(elapsed)
 	if not running then return end
 	clock += elapsed
 	if waiting then
@@ -306,3 +365,4 @@ function onUpdate(elapsed)
 		if ok then waiting = test test.at = clock + test.delay else judge(test.name, false, e) end
 	else finish(test, test.run) end
 end
+function onUpdate(elapsed) seStep(elapsed) end
