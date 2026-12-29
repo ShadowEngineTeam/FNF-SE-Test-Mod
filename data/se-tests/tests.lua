@@ -1,0 +1,308 @@
+-- The Lua half of the tests. Every engine function is wrapped, so the ones no test called are listed at the end.
+-- T(name, function, wanted result), or W(name, function, seconds, check, wanted result) for what takes time.
+local BUILTIN = {}
+for word in ('assert error gcinfo getfenv getmetatable ipairs loadstring newproxy next pairs pcall print rawequal rawget rawlen rawset require select setfenv setmetatable tonumber tostring type typeof unpack xpcall collectgarbage'):gmatch('%w+') do BUILTIN[word] = true end
+
+local called, engine = {}, {}
+for name, value in pairs(_G) do
+	if type(value) == 'function' and not BUILTIN[name] and not name:find('^se%u') then
+		engine[#engine + 1] = name
+		_G[name] = function(...) called[name] = true return value(...) end
+	end
+end
+table.sort(engine)
+
+local report = {pass = 0, fail = {}}
+local queue, waiting, clock, running, visit = {}, nil, 0, false, 0
+
+local function show(value)
+	if type(value) ~= 'table' then return tostring(value) end
+	local parts = {}
+	for k, v in pairs(value) do parts[#parts + 1] = tostring(k)..'='..show(v) end
+	return '{'..table.concat(parts, ', ')..'}'
+end
+
+local function same(a, b)
+	if type(a) == 'number' and type(b) == 'number' then return math.abs(a - b) < 0.02 end
+	if type(a) ~= type(b) then return false end
+	if type(a) ~= 'table' then return a == b end
+	for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+	for k in pairs(b) do if a[k] == nil then return false end end
+	return true
+end
+
+local function judge(name, ok, result, want)
+	if ok and same(result, want) then report.pass += 1
+	else table.insert(report.fail, name..': '..(ok and 'got '..show(result)..', wanted '..show(want) or tostring(result))) end
+end
+
+local function T(name, run, want) queue[#queue + 1] = {name = name, run = run, want = want} end
+local function W(name, run, delay, check, want) queue[#queue + 1] = {name = name, run = run, delay = delay, check = check, want = want} end
+
+-- What the callbacks below got
+local got = {}
+function onTweenCompleted(tag) got['tween '..tag] = true end
+function onTimerCompleted(tag, loops, left) got['timer '..tag] = {loops, left} end
+function onSoundFinished(tag) got['sound '..tag] = true end
+function onVideoFinished(tag) got['video '..tag] = true seHook('onVideoFinished') end
+function onEvent(name, v1, v2) got['event '..name] = {v1, v2} end
+function seEcho(value) return value end
+function seStarted(tag) got['start '..tag] = true end
+function seCall(value) return seFromHx and seFromHx(value) end
+
+local function sprite(tag, x, y)
+	makeLuaSprite(tag, nil, x or 10, y or 20) makeGraphic(tag, 40, 20, 'FF0000') addLuaSprite(tag, true)
+end
+local function sheet(tag) makeAnimatedLuaSprite(tag, 'setest', 0, 0) addLuaSprite(tag, true) end
+
+-- First, as another script that opened and closed must not change what the functions work on
+----------------------------------------------------------------- substates
+W('openScriptedSubState', function() openScriptedSubState('se_states/sub', {7}) end, 0.6, function() return runHaxeCode('return [FlxG.save.data.seTests.sub, FlxG.save.data.seTests.subArg];') end, {'lua hx', 7})
+W('closeScriptedSubState', function() closeScriptedSubState() end, 0.5, function() return runHaxeCode('return game.subState == null;') end, true)
+----------------------------------------------------------------- sprites
+T('makeLuaSprite', function() sprite('s', 12, 34) return {getProperty('s.x'), getProperty('s.y'), luaSpriteExists('s')} end, {12, 34, true})
+T('makeLuaSprite with an image', function() makeLuaSprite('img', 'setest') return {getProperty('img.width'), getProperty('img.height')} end, {64, 32})
+T('makeGraphic', function() return {getProperty('s.width'), getProperty('s.height'), getPixelColor('s', 1, 1)} end, {40, 20, -65536})
+T('addLuaSprite', function() return callMethod('members.indexOf', {instanceArg('s')}) >= 0 end, true)
+T('makeAnimatedLuaSprite', function() sheet('a') return getProperty('a.frames.frames.length') end, 4)
+T('addAnimationByPrefix', function() addAnimationByPrefix('a', 'walk', 'walk', 12, true) playAnim('a', 'walk') return {getProperty('a.animation.curAnim.name'), getProperty('a.animation.curAnim.frameRate'), getProperty('a.animation.curAnim.numFrames')} end, {'walk', 12, 2})
+T('addAnimationByIndices', function() addAnimationByIndices('a', 'one', 'jump', '1', 24, false) playAnim('a', 'one') return {getProperty('a.animation.curAnim.numFrames'), getProperty('a.animation.frameName')} end, {1, 'jump0001'})
+T('addAnimationByIndicesLoop', function() addAnimationByIndicesLoop('a', 'two', 'jump', '0,1', 24) playAnim('a', 'two') return {getProperty('a.animation.curAnim.numFrames'), getProperty('a.animation.curAnim.looped')} end, {2, true})
+T('addAnimation', function() loadGraphic('img', 'setest', 16, 32) addAnimation('img', 'n', {0, 1, 2}, 10, true) playAnim('img', 'n') return {getProperty('img.width'), getProperty('img.animation.curAnim.numFrames')} end, {16, 3})
+T('playAnim start frame', function() playAnim('a', 'walk', true, false, 1) return getProperty('a.animation.curAnim.curFrame') end, 1)
+T('objectPlayAnimation', function() objectPlayAnimation('a', 'walk', true, 0) return getProperty('a.animation.curAnim.curFrame') end, 0)
+T('loadGraphic', function() makeLuaSprite('lg') loadGraphic('lg', 'setest') return getProperty('lg.width') end, 64)
+T('loadFrames', function() makeLuaSprite('lf') loadFrames('lf', 'setest') return getProperty('lf.frames.frames.length') end, 4)
+T('addOffset', function() makeAnimatedLuaSprite('o', 'setest') addAnimationByPrefix('o', 'walk', 'walk') addOffset('o', 'walk', 7, 8) playAnim('o', 'walk', true) return {getProperty('o.offset.x'), getProperty('o.offset.y')} end, {7, 8})
+T('setScrollFactor', function() setScrollFactor('s', 0.5, 0.25) return {getProperty('s.scrollFactor.x'), getProperty('s.scrollFactor.y')} end, {0.5, 0.25})
+T('setGraphicSize', function() setGraphicSize('s', 80, 60) return {getProperty('s.width'), getProperty('s.height')} end, {80, 60})
+T('scaleObject', function() scaleObject('s', 1, 2) return {getProperty('s.width'), getProperty('s.height')} end, {40, 40})
+T('scaleObject, no hitbox', function() scaleObject('s', 3, 3, false) return {getProperty('s.scale.x'), getProperty('s.width')} end, {3, 40})
+T('updateHitbox', function() updateHitbox('s') return getProperty('s.width') end, 120)
+T('updateHitboxFromGroup', function() setPropertyFromGroup('strumLineNotes', 0, 'width', 1) updateHitboxFromGroup('strumLineNotes', 0) return getPropertyFromGroup('strumLineNotes', 0, 'width') > 1 end, true)
+T('setObjectCamera', function() setObjectCamera('s', 'hud') return runHaxeCode("return game.modchartSprites.get('s').camera == game.camHUD;") end, true)
+T('setBlendMode', function() setBlendMode('s', 'add') return runHaxeCode("return game.modchartSprites.get('s').blend == 0;") end, true)
+T('screenCenter', function() scaleObject('s', 1, 1) screenCenter('s', 'x') setProperty('s.y', 5) return {getProperty('s.x'), getProperty('s.y')} end, {(screenWidth - 40) / 2, 5})
+T('objectsOverlap', function() sprite('p', 0, 0) sprite('q', 10, 5) local a = objectsOverlap('p', 'q') setProperty('q.x', 500) return {a, objectsOverlap('p', 'q')} end, {true, false})
+T('getPixelColor', function() return getPixelColor('p', 2, 2) end, -65536)
+T('getMidpointX/Y', function() setProperty('p.x', 100) setProperty('p.y', 50) return {getMidpointX('p'), getMidpointY('p')} end, {120, 60})
+T('getGraphicMidpointX/Y', function() return {getGraphicMidpointX('p'), getGraphicMidpointY('p')} end, {120, 60})
+T('getScreenPositionX/Y', function() setObjectCamera('p', 'other') return {getScreenPositionX('p', 'other'), getScreenPositionY('p', 'other')} end, {100, 50})
+T('getObjectOrder/setObjectOrder', function() setObjectOrder('p', 2) return getObjectOrder('p') end, 2)
+T('makeLuaCamera', function() local n = getPropertyFromClass('flixel.FlxG', 'cameras.list.length') makeLuaCamera('seCam') return getPropertyFromClass('flixel.FlxG', 'cameras.list.length') - n end, 1)
+T('removeLuaSprite', function() removeLuaSprite('q') return luaSpriteExists('q') end, false)
+T('atlas: addAnimationBySymbol', function() makeAnimatedLuaSprite('t', 'characters/BOYFRIEND', 0, 0, 'texture') addAnimationBySymbol('t', 'idle', 'BF idle dance', 24, true) playAnim('t', 'idle') return getProperty('t.anim.curAnim.name') end, 'idle')
+T('atlas: addAnimationBySymbolIndices', function() addAnimationBySymbolIndices('t', 'two', 'BF idle dance', '0,1', 24, true) playAnim('t', 'two') return getProperty('t.anim.curAnim.numFrames') end, 2)
+T('atlas: addAnimationByFrameLabel', function() addAnimationByFrameLabel('t', 'left', 'Left', 24, true) playAnim('t', 'left') return {getProperty('t.anim.curAnim.name'), getProperty('t.anim.curAnim.numFrames')} end, {'left', 8})
+T('atlas: addAnimationByFrameLabelIndices', function() addAnimationByFrameLabelIndices('t', 'l2', 'Left', '0,1,2', 24, true) playAnim('t', 'l2') return getProperty('t.anim.curAnim.numFrames') end, 3)
+T('old names: luaSprite...', function()
+	makeLuaSprite('d') luaSpriteMakeGraphic('d', 10, 10, '00FF00') addLuaSprite('d') setLuaSpriteCamera('d', 'hud') setLuaSpriteScrollFactor('d', 0.3, 0.3) scaleLuaSprite('d', 2, 2)
+	setPropertyLuaSprite('d', 'x', 42)
+	return {getPropertyLuaSprite('d', 'x'), getProperty('d.width'), getProperty('d.scrollFactor.x'), getPixelColor('d', 0, 0)}
+end, {42, 20, 0.3, -16711936})
+T('old names: luaSprite animations', function() sheet('e') luaSpriteAddAnimationByPrefix('e', 'walk', 'walk', 24, true) luaSpriteAddAnimationByIndices('e', 'j', 'jump', '0', 24) luaSpritePlayAnimation('e', 'j', true) return getProperty('e.animation.curAnim.name') end, 'j')
+T('old names: characterPlayAnim', function() characterPlayAnim('bf', 'hey', true) return getProperty('boyfriend.animation.curAnim.name') or getProperty('boyfriend.anim.curAnim.name') end, 'hey')
+T('characterDance', function() setProperty('dad.specialAnim', false) characterDance('dad') return stringStartsWith(callMethod('dad.getAnimationName'), 'idle') or stringStartsWith(callMethod('dad.getAnimationName'), 'dance') end, true)
+----------------------------------------------------------------- text
+T('makeLuaText', function() makeLuaText('x', 'hello', 300, 5, 6) addLuaText('x') return {getTextString('x'), getProperty('x.x'), getTextWidth('x'), luaTextExists('x')} end, {'hello', 5, 300, true})
+T('setTextString', function() setTextString('x', 'çığ 日本') return getTextString('x') end, 'çığ 日本')
+T('setTextSize', function() setTextSize('x', 24) return getTextSize('x') end, 24)
+T('setTextWidth/Height', function() setTextWidth('x', 200) setTextHeight('x', 90) return {getTextWidth('x'), getProperty('x.fieldHeight')} end, {200, 90})
+T('setTextAutoSize', function() setTextAutoSize('x', true) return getProperty('x.autoSize') end, true)
+T('setTextBorder', function() setTextBorder('x', 3, '0000FF', 'shadow') return {getProperty('x.borderSize'), getProperty('x.borderColor'), runHaxeCode("return Std.string(game.modchartTexts.get('x').borderStyle);")} end, {3, -16776961, 'SHADOW'})
+T('setTextColor', function() setTextColor('x', 'FF0000') return getProperty('x.color') end, -65536)
+T('setTextFont/getTextFont', function() setTextFont('x', 'vcr.ttf') return type(getTextFont('x')) end, 'string')
+T('setTextItalic', function() setTextItalic('x', true) return getProperty('x.italic') end, true)
+T('setTextAlignment', function() setTextAlignment('x', 'center') return runHaxeCode("return Std.string(game.modchartTexts.get('x').alignment);") end, 'center')
+T('removeLuaText', function() removeLuaText('x') return luaTextExists('x') end, false)
+----------------------------------------------------------------- properties
+T('getProperty/setProperty', function() setProperty('p.alpha', 0.5) return getProperty('p.alpha') end, 0.5)
+T('getProperty of a map', function() return type(getProperty('boyfriend.animOffsets', true)) end, 'table')
+T('PropertyFromClass', function() setPropertyFromClass('flixel.FlxG', 'timeScale', 1) return getPropertyFromClass('flixel.FlxG', 'timeScale') end, 1)
+T('PropertyFromGroup', function() setPropertyFromGroup('playerStrums', 1, 'alpha', 0.7) local a = getPropertyFromGroup('playerStrums', 1, 'alpha') setPropertyFromGroup('playerStrums', 1, 'alpha', 1) return a end, 0.7)
+T('addToGroup/removeFromGroup', function() makeLuaSprite('g') local n = getProperty('grpNoteSplashes.length') addToGroup('grpNoteSplashes', 'g') local m = getProperty('grpNoteSplashes.length') removeFromGroup('grpNoteSplashes', m - 1) return {m - n, getProperty('grpNoteSplashes.length') - n} end, {1, 0})
+T('callMethod', function() callMethod('p.setPosition', {3, 4}) return {getProperty('p.x'), getProperty('p.y')} end, {3, 4})
+T('callMethodFromClass', function() return callMethodFromClass('flixel.math.FlxMath', 'bound', {9, 1, 5}) end, 5)
+T('createInstance/addInstance', function() createInstance('ci', 'flixel.FlxSprite', {5, 6}) addInstance('ci', true) return {getProperty('ci.x'), callMethod('members.indexOf', {instanceArg('ci')}) >= 0} end, {5, true})
+T('instanceArg', function() return callMethod('members.indexOf', {instanceArg('boyfriendGroup')}) >= 0 end, true)
+T('setVar/getVar', function() setVar('sv', {1, 2}) return getVar('sv') end, {1, 2})
+T('an error can be caught, and names the function', function() local ok, e = pcall(function() removeFromGroup('grpNoteSplashes', 99999) end) return {ok, tostring(e):find('removeFromGroup') ~= nil} end, {false, true})
+----------------------------------------------------------------- tweens and timers
+W('doTweenX', function() doTweenX('tx', 'p', 77, 0.05, 'linear') end, 0.4, function() return {getProperty('p.x'), got['tween tx']} end, {77, true})
+W('doTweenY', function() doTweenY('ty', 'p', 66, 0.05, 'linear') end, 0.4, function() return {getProperty('p.y'), got['tween ty']} end, {66, true})
+W('doTweenAngle', function() doTweenAngle('ta', 'p', 90, 0.05, 'quadOut') end, 0.4, function() return {getProperty('p.angle'), got['tween ta']} end, {90, true})
+W('doTweenAlpha', function() doTweenAlpha('tl', 'p', 0.2, 0.05, 'linear') end, 0.4, function() return {getProperty('p.alpha'), got['tween tl']} end, {0.2, true})
+W('doTweenZoom', function() doTweenZoom('tz', 'camOther', 1.1, 0.05, 'linear') end, 0.4, function() local z = getProperty('camOther.zoom') setProperty('camOther.zoom', 1) return {z, got['tween tz']} end, {1.1, true})
+W('doTweenColor', function() doTweenColor('tc', 'p', '00FF00', 0.05, 'linear') end, 0.4, function() return {getProperty('p.color'), got['tween tc']} end, {-16711936, true})
+W('startTween', function() startTween('st', 'p', {x = 11, y = 22}, 0.05, {ease = 'linear', onStart = 'seStarted', onComplete = 'seStarted'}) end, 0.4, function() return {getProperty('p.x'), getProperty('p.y')} end, {11, 22})
+W('cancelTween', function() setProperty('p.x', 0) doTweenX('ct', 'p', 500, 0.2, 'linear') cancelTween('ct') end, 0.5, function() return {getProperty('p.x') < 100, got['tween ct'] == nil} end, {true, true})
+for _, field in {'X', 'Y', 'Angle', 'Direction', 'Alpha'} do
+	local property = field:lower()
+	local want = field == 'Alpha' and 0.4 or field == 'Direction' and 80 or 33
+	W('noteTween'..field, function() got.before = getPropertyFromGroup('strumLineNotes', 4, property) _G['noteTween'..field]('nt'..field, 4, want, 0.05, 'linear') end, 0.4,
+		function() local v = getPropertyFromGroup('strumLineNotes', 4, property) setPropertyFromGroup('strumLineNotes', 4, property, got.before) return {v, got['tween nt'..field]} end, {want, true})
+end
+W('runTimer', function() runTimer('rt', 0.05, 2) end, 0.5, function() return got['timer rt'] end, {2, 0})
+W('cancelTimer', function() runTimer('ctm', 0.1) cancelTimer('ctm') end, 0.4, function() return got['timer ctm'] == nil end, true)
+----------------------------------------------------------------- score, health, song
+T('score', function() setScore(100) addScore(50) return {getScore(), score} end, {150, 150})
+T('misses', function() setMisses(2) addMisses(1) local m = getMisses() setMisses(0) return m end, 3)
+T('hits', function() setHits(4) addHits(2) return getHits() end, 6)
+T('health', function() setHealth(1) addHealth(0.5) local h = getHealth() setHealth(1) return h end, 1.5)
+T('setRating...', function() setRatingPercent(0.5) setRatingName('Nice') setRatingFC('SE') return {getProperty('ratingPercent'), getProperty('ratingName'), getProperty('ratingFC')} end, {0.5, 'Nice', 'SE'})
+T('getSongPosition', function() return math.abs(getSongPosition() - getPropertyFromClass('backend.Conductor', 'songPosition')) < 50 end, true)
+T('character position', function() local x, y = getCharacterX('dad'), getCharacterY('dad') setCharacterX('dad', 12) setCharacterY('dad', 34) local r = {getCharacterX('dad'), getCharacterY('dad')} setCharacterX('dad', x) setCharacterY('dad', y) return r end, {12, 34})
+T('cameraSetTarget', function() cameraSetTarget('dad') local x = getProperty('camFollow.x') cameraSetTarget('bf') return getProperty('camFollow.x') ~= x end, true)
+T('setHealthBarColors', function() setHealthBarColors('FF0000', '00FF00') return {getProperty('healthBar.leftBar.color'), getProperty('healthBar.rightBar.color')} end, {-65536, -16711936})
+T('setTimeBarColors', function() setTimeBarColors('0000FF', 'FF0000') return getProperty('timeBar.leftBar.color') end, -16776961)
+T('triggerEvent', function() triggerEvent('Hey!', 'bf', '0.1') return got['event Hey!'] end, {'bf', '0.1'})
+T('addCharacterToList', function() addCharacterToList('pico-player', 'boyfriend') return callMethod('boyfriendMap.exists', {'pico-player'}) end, true)
+W('camera effects', function() cameraShake('hud', 0.01, 0.3) cameraFlash('hud', 'FFFFFF', 0.3, true) end, 0.05, function() return runHaxeCode('return [game.camHUD._fxShakeDuration > 0, game.camHUD._fxFlashAlpha > 0];') end, {true, true})
+W('cameraFade', function() cameraFade('other', '000000', 0.1, true) end, 0.05, function() return runHaxeCode('return game.camOther._fxFadeAlpha > 0;') end, true)
+W('after the camera effects', function() end, 0.6, function() runHaxeCode('game.camOther.stopFX(); game.camHUD.stopFX();') return true end, true)
+T('startCountdown, already started', function() return startCountdown() end, false)
+----------------------------------------------------------------- strings, random, files, saves
+T('strings', function() return {stringStartsWith('hello', 'he'), stringEndsWith('hello', 'lo'), stringTrim(' a '), stringSplit('a,b', ',')} end, {true, true, 'a', {'a', 'b'}})
+T('getRandomInt', function() for _ = 1, 50 do local v = getRandomInt(1, 4, '2,3') if v ~= 1 and v ~= 4 then return v end end return true end, true)
+T('getRandomFloat', function() for _ = 1, 50 do local v = getRandomFloat(2, 3) if v < 2 or v > 3 then return v end end return true end, true)
+T('getRandomBool', function() return {getRandomBool(100), getRandomBool(0)} end, {true, false})
+T('getColorFromHex/Name/String', function() return {getColorFromHex('00FF00'), getColorFromName('RED'), getColorFromString('0xFF0000FF')} end, {-16711936, -65536, -16776961})
+T('FlxColor', function() return FlxColor('RED') end, -65536)
+T('saveFile/checkFileExists/getTextFromFile/deleteFile', function() saveFile('se_tmp.txt', 'data') local a = {checkFileExists('se_tmp.txt'), getTextFromFile('se_tmp.txt')} deleteFile('se_tmp.txt') a[3] = checkFileExists('se_tmp.txt') return a end, {true, 'data', false})
+T('directoryFileList', function() local found = false for _, f in pairs(directoryFileList('mods')) do found = true end return found end, true)
+T('save data', function() initSaveData('setest') setDataFromSave('setest', 'k', {1, 'b'}) flushSaveData('setest') return {getDataFromSave('setest', 'k'), getDataFromSave('setest', 'none', 'def')} end, {{1, 'b'}, 'def'})
+T('eraseSaveData', function() eraseSaveData('setest') return getDataFromSave('setest', 'k', 'gone') end, 'gone')
+T('mod settings', function() local a = getModSetting('seSetting') setModSetting('seSetting', 'changed') local b = getModSetting('seSetting') setModSetting('seSetting', 'default') return {a, b} end, {'default', 'changed'})
+----------------------------------------------------------------- sounds
+T('precacheSound/Music/Image', function() precacheSound('setest') precacheMusic('setest') precacheImage('setest') return true end, true)
+T('playSound', function() playSound('setest', 0.3, 'snd') return {luaSoundExists('snd'), getSoundVolume('snd')} end, {true, 0.3})
+T('sound volume, pitch, time', function() setSoundVolume('snd', 0.2) setSoundPitch('snd', 1.5) setSoundTime('snd', 300) return {getSoundVolume('snd'), getSoundPitch('snd'), math.abs(getSoundTime('snd') - 300) < 60} end, {0.2, 1.5, true})
+T('pauseSound/resumeSound', function() local playing = "return game.modchartSounds.get('snd').playing;" pauseSound('snd') local a = runHaxeCode(playing) resumeSound('snd') return {a, runHaxeCode(playing)} end, {false, true})
+T('sound filters', function() addSoundFilter('snd', 'lp', 'lowpass', 500, 1) setSoundFilter('snd', 'lp', 'cutoffFrequency', 400) local a = getSoundFilter('snd', 'lp', 'cutoffFrequency') removeSoundFilter('snd', 'lp') return a end, 400)
+T('getSoundPeak', function() return type(getSoundPeak('snd')) end, 'number')
+W('soundFadeIn', function() setSoundPitch('snd', 0.5) soundFadeIn('snd', 0.1, 0, 0.6) end, 0.4, function() return getSoundVolume('snd') end, 0.6)
+W('soundFadeOut', function() soundFadeOut('snd', 0.1, 0.1) end, 0.4, function() return getSoundVolume('snd') end, 0.1)
+W('soundFadeCancel', function() setSoundVolume('snd', 0.5) soundFadeIn('snd', 5, 0.5, 1) soundFadeCancel('snd') end, 0.3, function() return getSoundVolume('snd') < 0.6 end, true)
+T('stopSound', function() stopSound('snd') return luaSoundExists('snd') end, false)
+W('onSoundFinished', function() playSound('setest', 0.1, 'end') setSoundPitch('end', 3) end, 1.2, function() return got['sound end'] end, true)
+T('musicFadeIn/Out', function() musicFadeIn(0.1, 0.9, 1) musicFadeOut(0.1, 1) return true end, true)
+----------------------------------------------------------------- shaders
+T('initLuaShader/setSpriteShader', function() initLuaShader('setest') setSpriteShader('p', 'setest') return getProperty('p.shader') ~= nil or runHaxeCode("return game.modchartSprites.get('p').shader != null;") end, true)
+T('shader float', function() setShaderFloat('p', 'uFloat', 1.5) return getShaderFloat('p', 'uFloat') end, 1.5)
+T('shader int', function() setShaderInt('p', 'uInt', 3) return getShaderInt('p', 'uInt') end, 3)
+T('shader bool', function() setShaderBool('p', 'uBool', true) return getShaderBool('p', 'uBool') end, true)
+T('shader arrays', function() setShaderFloatArray('p', 'uVec', {1, 2, 3}) setShaderIntArray('p', 'uIVec', {4, 5}) setShaderBoolArray('p', 'uBVec', {true, false}) return {getShaderFloatArray('p', 'uVec'), getShaderIntArray('p', 'uIVec'), getShaderBoolArray('p', 'uBVec')} end, {{1, 2, 3}, {4, 5}, {true, false}})
+T('setShaderSampler2D', function() setShaderSampler2D('p', 'uImage', 'setest') return runHaxeCode("return game.modchartSprites.get('p').shader.data.uImage.input != null;") end, true)
+T('removeSpriteShader', function() removeSpriteShader('p') return runHaxeCode("return game.modchartSprites.get('p').shader == null;") end, true)
+T('addShaderToCam/removeCamShader', function() local count = 'return game.camOther.filters == null ? 0 : game.camOther.filters.length;' addShaderToCam('other', 'setest', 'one') local a = runHaxeCode(count) removeCamShader('other', 'one') return {a, runHaxeCode(count)} end, {1, 0})
+T('clearCamShaders', function() addShaderToCam('other', 'setest') clearCamShaders('other') return runHaxeCode('return game.camOther.filters == null ? 0 : game.camOther.filters.length;') end, 0)
+----------------------------------------------------------------- input, where nothing is pressed
+T('keyboard', function() return {keyboardJustPressed('F9'), keyboardPressed('F9'), keyboardReleased('F9')} end, {false, false, false})
+T('keys', function() return {keyJustPressed('reset'), keyPressed('reset'), keyReleased('reset')} end, {false, false, false})
+T('mouse', function() return {mouseClicked('middle'), mousePressed('middle'), mouseReleased('middle')} end, {false, false, false})
+T('mouse position', function() return {type(getMouseX('hud')), type(getMouseY('hud'))} end, {'number', 'number'})
+T('gamepad', function() return {anyGamepadJustPressed('A'), anyGamepadPressed('A'), anyGamepadReleased('A'), gamepadJustPressed(0, 'A'), gamepadPressed(0, 'A'), gamepadReleased(0, 'A'), gamepadAnalogX(0), gamepadAnalogY(0)} end, {false, false, false, false, false, false, 0, 0})
+T('touch, nothing touched', function()
+	local r = {}
+	for _, touch in {'JustPressed', 'Pressed', 'JustReleased'} do
+		r[#r + 1] = _G['touchPad'..touch]('buttonA') or false
+		r[#r + 1] = _G['touch'..touch..'Object']('p') r[#r + 1] = _G['touch'..touch..'ObjectComplex']('p')
+	end
+	r[#r + 1] = touchPadReleased('buttonA') or false
+	r[#r + 1] = touchOverlapsObject('p') r[#r + 1] = touchOverlapsObjectComplex('p')
+	touchReleasedObject('p') touchReleasedObjectComplex('p') -- true when nothing is touched on some devices
+	for _, button in {'JustPressed', 'Pressed', 'JustReleased'} do r[#r + 1] = _G['extraButton'..button]('SINGLE') or false end
+	extraButtonReleased('SINGLE')
+	return r
+end, {false, false, false, false, false, false, false, false, false, false, false, false, false, false, false})
+T('addTouchPad/removeTouchPad', function() addTouchPad('LEFT_FULL', 'A_B') addTouchPadCamera() removeTouchPad() return runHaxeCode('return game.luaTouchPad == null;') end, true)
+----------------------------------------------------------------- scripts
+T('addLuaScript/isRunning', function() addLuaScript('extra/sub') return {isRunning('extra/sub'), isRunning('extra/nope')} end, {true, false})
+T('globals of another script', function() local a = getGlobalFromScript('extra/sub', 'sv') setGlobalFromScript('extra/sub', 'sv', 9) return {a, getGlobalFromScript('extra/sub', 'sv')} end, {5, 9})
+T('callScript', function() callScript('extra/sub', 'keep', {4}) return getGlobalFromScript('extra/sub', 'kept') end, 8)
+T('getRunningScripts', function() for _, s in pairs(getRunningScripts()) do if tostring(s):find('extra/sub') then return true end end return false end, true)
+T('callOnLuas/callOnScripts', function() callOnLuas('keep', {5}) local a = getGlobalFromScript('extra/sub', 'kept') callOnScripts('keep', {6}) return {a, getGlobalFromScript('extra/sub', 'kept')} end, {10, 12})
+T('setOnLuas/setOnScripts', function() setOnLuas('gv', 6) local a = getGlobalFromScript('extra/sub', 'gv') setOnScripts('gv', 7) return {a, getGlobalFromScript('extra/sub', 'gv')} end, {6, 7})
+T('removeLuaScript', function() removeLuaScript('extra/sub') return isRunning('extra/sub') end, false)
+T('close', function() called.close = true addLuaScript('extra/closer') return isRunning('extra/closer') end, false)
+T('scripts of the stage, event and note type', function() local r = {} for _, n in {'se-stage', 'SE Event', 'SE Note'} do r[#r + 1] = getVar(n..' lua') r[#r + 1] = getVar(n..' hx') end return r end, {true, true, true, true, true, true})
+T('addHScript/callOnHScript/setOnHScript', function() addHScript('extra/subh') setOnHScript('seValue', 3) callOnHScript('seSet', {4}) return getVar('seSet') end, 12)
+T('removeHScript', function() return removeHScript('extra/subh') end, true)
+T('runHaxeCode', function() return {runHaxeCode('return 1 + 2;'), runHaxeCode('return v;', {v = 7}), runHaxeCode('function f(a, b) { return a * b; }', nil, 'f', {3, 4})} end, {3, 7, 12})
+T('runHaxeFunction', function() return runHaxeFunction('f', {5, 6}) end, 30)
+T('addHaxeLibrary', function() addHaxeLibrary('FlxSort', 'flixel.util') return runHaxeCode('return FlxSort != null;') end, true)
+T('Haxe calls Lua', function() return runHaxeCode("return parentLua.call('seEcho', ['x']);") end, 'x')
+T('createCallback', function() runHaxeCode("createCallback('fromHaxe', function(a) return a * 10);") return fromHaxe(4) end, 40)
+for _, v in {1, 1.5, -7, 123456789012, 'text', '', 'çığ 日本', true, false} do T('through Haxe and back: '..tostring(v), function() return runHaxeCode('return v;', {v = v}) end, v) end
+T('tables through Haxe and back', function() return runHaxeCode('return v;', {v = {a = 1, b = {c = 'x', d = {1, 2}}}}) end, {a = 1, b = {c = 'x', d = {1, 2}}})
+T('debugPrint', function() debugPrint('SE Tests: debugPrint', 'LIME') return true end, true)
+T('changeDiscordPresence', function() if changeDiscordPresence then changeDiscordPresence('SE Tests', 'running') changeDiscordClientID() end return true end, true)
+----------------------------------------------------------------- videos
+if playLuaVideoSprite then
+	W('playLuaVideoSprite', function() playLuaVideoSprite('v', 'setest', 0, 0, true) end, 1.5, function() return {luaVideoExists('v'), isLuaVideoPlaying('v'), getLuaVideoDuration('v') > 0, getLuaVideoTime('v') > 0} end, {true, true, true, true})
+	T('video rate and volume', function() setLuaVideoVolume('v', 0) setLuaVideoRate('v', 0.5) return getLuaVideoRate('v') end, 0.5)
+	W('pauseLuaVideo', function() pauseLuaVideo('v') end, 0.4, function() return isLuaVideoPlaying('v') end, false)
+	W('resumeLuaVideo', function() resumeLuaVideo('v') end, 0.4, function() return isLuaVideoPlaying('v') end, true)
+	T('removeLuaVideo', function() removeLuaVideo('v') forceRemoveLuaVideo('v') return luaVideoExists('v') end, false)
+	W('onVideoFinished', function() playLuaVideoSprite('v2', 'setest') end, 6, function() return {got['video v2'], luaVideoExists('v2')} end, {true, false})
+	W('startVideo', function() got.video = startVideo('setest', true, true) end, 0.8, function() return {got.video, runHaxeCode('return game.videoCutscene != null;')} end, {true, true})
+	W('after the video', function() end, 4, function() return true end, true)
+end
+
+----------------------------------------------------------------- functions that leave the song, one a visit
+local function send(phase)
+	runHaxeCode([[
+		var t = FlxG.save.data.seTests;
+		t.pass += pass; if (fail != '') for (f in fail.split(' ;; ')) t.fail.push('Lua ' + f); for (n in called) t.called.set(n, true); t.engine = engine; t.phase = phase; t.next = phase != 'hscript';
+	]], {pass = report.pass, fail = table.concat(report.fail, ' ;; '), called = (function() local l = {} for n in pairs(called) do l[#l + 1] = n end return l end)(), engine = engine, phase = phase})
+	report.pass, report.fail = 0, {}
+end
+
+local visits = {
+	start = function() return true end,
+	restarted = function() report.pass += 1 runTimer('se next', 0.5) got.next = function() called.loadSong = true send('loaded') loadSong('se-tests', -1) end end,
+	loaded = function() report.pass += 1 runTimer('se next', 0.5) got.next = function()
+		judge('startDialogue', true, startDialogue('dialogue', 'setest'), true) callOnHScript('seTalk')
+	end end,
+	died = function() setProperty('cpuControlled', false) runTimer('se die', 1) end,
+	revived = function() report.pass += 1 runTimer('se next', 0.5) got.next = function()
+		playMusic('setest', 0.5, true) judge('playMusic', true, getPropertyFromClass('flixel.FlxG', 'sound.music.volume'), 0.5) called.endSong = true send('ended') endSong()
+	end end,
+	results = function() runTimer('se next', 0.5) got.next = function() called.switchScriptedState = true send('finished') switchScriptedState('se_states/results', {7}) end end,
+}
+
+function onSongStart()
+	local phase = runHaxeCode('return FlxG.save.data.seTests.phase;')
+	local visiting = visits[phase]
+	if visiting and visiting() then running = true end
+end
+
+-- The HScript half asks for these when it is done
+function seRestart() called.restartSong = true send('restarted') restartSong(true) end
+function seExit() called.exitSong = true send('exited') exitSong(true) end
+
+local timer = onTimerCompleted
+function onTimerCompleted(tag, loops, left)
+	timer(tag, loops, left)
+	if tag == 'se next' then got.next()
+	elseif tag == 'se die' then send('dying') setHealth(0) end
+end
+
+local function finish(test, check) local ok, result = pcall(check) judge(test.name, ok, result, test.want) end
+function onUpdate(elapsed)
+	if not running then return end
+	clock += elapsed
+	if waiting then
+		if clock < waiting.at then return end
+		finish(waiting, waiting.check) waiting = nil
+		return
+	end
+	local test = table.remove(queue, 1)
+	if test == nil then
+		running = false
+		send('hscript')
+	elseif test.check then
+		local ok, e = pcall(test.run)
+		if ok then waiting = test test.at = clock + test.delay else judge(test.name, false, e) end
+	else finish(test, test.run) end
+end

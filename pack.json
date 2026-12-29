@@ -1,0 +1,11 @@
+{
+	"name": "SE Tests",
+	"description": "Tests every Lua and HScript function and callback of Shadow Engine.\nPlay \"SE Tests\" in Freeplay and wait for the results.",
+	"restart": false,
+	"runsGlobally": true,
+	"color": [
+		80,
+		200,
+		120
+	]
+}

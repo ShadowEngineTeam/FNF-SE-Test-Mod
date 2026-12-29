@@ -1,0 +1,32 @@
+{
+	"dialogue": [
+		{
+			"portrait": "bf",
+			"expression": "talk",
+			"text": "One, and long enough to be skipped while it is being typed",
+			"boxState": "normal",
+			"speed": 0.06
+		},
+		{
+			"portrait": "bf",
+			"expression": "talk",
+			"text": "Two",
+			"boxState": "normal",
+			"speed": 0.06
+		},
+		{
+			"portrait": "bf",
+			"expression": "talk",
+			"text": "Three",
+			"boxState": "normal",
+			"speed": 0.06
+		},
+		{
+			"portrait": "bf",
+			"expression": "talk",
+			"text": "Four",
+			"boxState": "normal",
+			"speed": 0.06
+		}
+	]
+}

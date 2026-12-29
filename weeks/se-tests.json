@@ -1,0 +1,28 @@
+{
+	"songs": [
+		[
+			"SE Tests",
+			"bf",
+			[
+				80,
+				200,
+				120
+			]
+		]
+	],
+	"weekCharacters": [
+		"dad",
+		"bf",
+		"gf"
+	],
+	"weekBackground": "stage",
+	"storyName": "SE TESTS",
+	"weekBefore": "",
+	"weekName": "SE Tests",
+	"difficulties": [
+		"normal"
+	],
+	"startUnlocked": true,
+	"hideStoryMode": false,
+	"hideFreeplay": false
+}

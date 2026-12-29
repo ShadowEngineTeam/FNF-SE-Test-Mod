@@ -1,0 +1,13 @@
+[
+	{
+		"save": "seSetting",
+		"name": "Test setting",
+		"description": "Used by the tests.",
+		"type": "string",
+		"value": "default",
+		"options": [
+			"default",
+			"changed"
+		]
+	}
+]

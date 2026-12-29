@@ -1,0 +1,33 @@
+{
+	"backdrop": {
+		"type": "solid",
+		"fadeTime": 0.2,
+		"color": "#BFB3DFD8"
+	},
+	"outro": {
+		"type": "fade",
+		"fadeTime": 0.2
+	},
+	"dialogue": [
+		{
+			"speaker": "bf-pixel",
+			"rightSide": true,
+			"speakerAnimation": "enter",
+			"box": "default",
+			"boxAnimation": "enter",
+			"text": [
+				"Beep"
+			]
+		},
+		{
+			"speaker": "bf-pixel",
+			"rightSide": true,
+			"speakerAnimation": "talk",
+			"box": "default",
+			"boxAnimation": "next",
+			"text": [
+				"Beep"
+			]
+		}
+	]
+}
