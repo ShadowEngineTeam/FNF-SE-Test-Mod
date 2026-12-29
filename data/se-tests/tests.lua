@@ -44,6 +44,7 @@ local got = {}
 function onTweenCompleted(tag) got['tween '..tag] = true end
 function onTimerCompleted(tag, loops, left) got['timer '..tag] = {loops, left} end
 function onSoundFinished(tag) got['sound '..tag] = true end
+function onTypeTextCompleted(tag) got.typed = tag end
 function onVideoFinished(tag) got['video '..tag] = true seHook('onVideoFinished') end
 function onEvent(name, v1, v2) got['event '..name] = {v1, v2} end
 function onCustomSubstateCreate(name) got.custom = name..' create' end
@@ -245,7 +246,7 @@ T('tables through Haxe and back', function() return runHaxeCode('return v;', {v 
 T('debugPrint', function() debugPrint('SE Tests: debugPrint', 'LIME') return true end, true)
 T('changeDiscordPresence', function() if changeDiscordPresence then changeDiscordPresence('SE Tests', 'running') changeDiscordClientID() end return true end, true)
 ----------------------------------------------------------------- mods made for Psych Engine 0.6.3
-T('0.6.3: ClientPrefs', function() local a = getPropertyFromClass('ClientPrefs', 'downScroll') setPropertyFromClass('ClientPrefs', 'downScroll', not a) local b = getPropertyFromClass('backend.ClientPrefs', 'data.downScroll') setPropertyFromClass('ClientPrefs', 'downScroll', a) return {b == not a, type(getPropertyFromClass('ClientPrefs', 'globalAntialiasing')), type(getPropertyFromClass('ClientPrefs', 'keyBinds', true))} end, {true, 'boolean', 'table'})
+T('0.6.3: ClientPrefs', function() local a = getPropertyFromClass('ClientPrefs', 'downScroll') setPropertyFromClass('ClientPrefs', 'downScroll', not a) local b = getPropertyFromClass('backend.ClientPrefs', 'data.downScroll') setPropertyFromClass('ClientPrefs', 'downScroll', a) return {b == not a, type(getPropertyFromClass('ClientPrefs', 'globalAntialiasing')), type(getPropertyFromClass('ClientPrefs', 'keyBinds', true)), runHaxeCode('var a = ClientPrefs.downScroll; ClientPrefs.downScroll = !a; var b = ClientPrefs.data.downScroll != a; ClientPrefs.downScroll = a; return b;')} end, {true, 'boolean', 'table', true})
 T('0.6.3: classes without a package', function() return {getPropertyFromClass('PlayState', 'curStage'), type(getPropertyFromClass('Conductor', 'stepCrochet')), getPropertyFromClass('GameOverSubstate', 'loopSoundName'), getPropertyFromClass('states.GameOverSubstate', 'loopSoundName'), getPropertyFromClass('Note', 'swagWidth'), callMethodFromClass('CoolUtil', 'capitalize', {'abc'})} end, {'se-stage', 'number', 'gameOver', 'gameOver', 112, 'Abc'})
 T('0.6.3: camFollowPos', function() setProperty('camFollowPos.x', 500) setProperty('camFollowPos.y', 400) return {getProperty('camFollowPos.x'), getProperty('camGame.scroll.x') + screenWidth / 2, getProperty('camFollowPos.y')} end, {500, 500, 400})
 T('0.6.3: healthBarBG/timeBarBG', function() setProperty('healthBarBG.alpha', 0.5) setProperty('timeBarBG.visible', false) local r = {getProperty('healthBar.bg.alpha'), getProperty('timeBar.bg.visible')} setProperty('healthBarBG.alpha', 1) setProperty('timeBarBG.visible', true) return r end, {0.5, false})
@@ -265,7 +266,7 @@ T('0.6.3: behind and in front of another object', function()
 	setObjectOrder('o1', getObjectOrder('o2')) return {a, order()}
 end, {'o1 o3 o2', 'o3 o2 o1'})
 T('0.6.3: moving a part of the HUD', function() setObjectOrder('scoreTxt', getObjectOrder('hud1') + 1) return {getObjectOrder('scoreTxt') > getObjectOrder('hud1'), runHaxeCode('return game.scoreTxt.camera == game.camHUD;'), runHaxeCode('return game.members.indexOf(game.scoreTxt) >= 0;')} end, {true, true, true})
-T('0.6.3: LuaJIT libraries', function() return {bit.band(6, 3), bit.bor(4, 1), bit.lshift(1, 31), debug.getinfo(1).short_src:find('tests') ~= nil, type(collectgarbage('count')), io.open('x') == nil, os.execute('x') == nil} end, {2, 5, -2147483648, true, 'number', true, true})
+T('0.6.3: LuaJIT libraries', function() return {bit.band(6, 3), bit.bor(4, 1), bit.lshift(1, 31), debug.getinfo(1).short_src:find('tests') ~= nil, type(collectgarbage('count')), io.open('x') == nil} end, {2, 5, -2147483648, true, 'number', true})
 T('0.6.3: skins with colors of their own', function()
 	local note = 'var n = Note.getNote(0, 1); '
 	return runHaxeCode(note..'var a = n.rgbShader.enabled; n.texture = "NOTE_assets"; var b = n.rgbShader.enabled; n.texture = "noteSkins/NOTE_assets"; var c = n.rgbShader.enabled; n.destroy(); return [a, b, c];')
@@ -296,14 +297,62 @@ T('1.0: no achievements or translations here', function() return {achievementExi
 ----------------------------------------------------------------- engine
 T('changeNoteSkin', function() local before = getPropertyFromGroup('opponentStrums', 0, 'texture') changeNoteSkin(false, 'NOTE_assets') local a = getPropertyFromGroup('opponentStrums', 0, 'texture') changeNoteSkin(false, before) return {a, getPropertyFromGroup('opponentStrums', 0, 'texture') == before} end, {'NOTE_assets', true})
 W('setSongTime', function() got.time = getSongPosition() + 3000 setSongTime(got.time) end, 0.3, function() return getSongPosition() >= got.time - 50 end, true)
+----------------------------------------------------------------- flixel-addons, funkin.vis
+got.top = 0 -- The highest a bar was, as the song is quiet at times
+T('makeLuaBackdrop/setVelocity', function() makeLuaBackdrop('bd', 'setest', 'x', 5) setObjectCamera('bd', 'other') addLuaSprite('bd', true) setVelocity('bd', 100, 0) return {getProperty('bd.spacing.x'), getProperty('bd.velocity.x'), runHaxeCode('return Std.string(getVar("bd").repeatAxes);')} end, {5, 100, '1'})
+W('a backdrop scrolls', function() end, 0.3, function() local x = getProperty('bd.x') removeLuaSprite('bd') return {x ~= 0, getProperty('bd.x') == nil} end, {true, true})
+T('makeSkewedLuaSprite', function() makeSkewedLuaSprite('sk', 'setest', 3, 4, 10, 20) addLuaSprite('sk') setProperty('sk.skew.x', 15) local r = {getProperty('sk.x'), getProperty('sk.skew.x'), getProperty('sk.skew.y'), getProperty('sk.width')} removeLuaSprite('sk') return r end, {3, 15, 20, 64})
+W('makeLuaTrail', function() makeLuaTrail('tr', 'dad', 3, 0.05) makeLuaTrail('tr2', 'boyfriend', 2, 0.05) got.dad = {getProperty('dad.x'), getProperty('dad.alpha'), getProperty('dad.offset.x')} end, 0.6,
+	function() return {getProperty('tr.ghosts.length'), getProperty('tr2.ghosts.length'), getObjectOrder('tr') < getObjectOrder('dadGroup'), getProperty('dad.x') == got.dad[1], getProperty('dad.alpha') == got.dad[2]} end, {3, 2, true, true, true})
+T('removing a trail', function() removeLuaSprite('tr') removeLuaSprite('tr2') return {getProperty('tr.x') == nil, makeLuaTrail('tr3', 'nobody')} end, {true, false})
+W('makeLuaTypeText/startTypeText', function() makeLuaTypeText('ty', 'Hello', 300, 5, 5) setTextSize('ty', 20) addLuaText('ty') startTypeText('ty', 0.02, 'setest') end, 0.8, function() return {getTextString('ty'), got.typed, getTextSize('ty')} end, {'Hello', 'ty', 20})
+W('resetTypeText/skipTypeText', function() resetTypeText('ty', 'Something else') startTypeText('ty', 5) got.before = getTextString('ty') skipTypeText('ty') end, 0.2, function() local t = getTextString('ty') removeLuaText('ty') return {got.before, t} end, {'', 'Something else'})
+W('makeLuaVisualizer', function() makeLuaVisualizer('vi', 10, 20, 160, 90, 8, 'FF0000') setObjectCamera('vi', 'hud') addLuaSprite('vi', true) end, 1, function()
+	local r = {getProperty('vi.length'), got.top > 0 and got.top <= 90, getProperty('vi.members[0].color')} removeLuaSprite('vi') return r
+end, {8, true, -65536})
+----------------------------------------------------------------- the window and the device
+W('window title, position and size', function() got.window = {getWindowTitle(), getWindowX(), getWindowY(), getWindowWidth(), getWindowHeight()} setWindowTitle('SE Tests ş') setWindowPosition(20, 30) setWindowSize(640, 360) end, 0.5, function()
+	local r = {getWindowTitle(), getWindowWidth(), getWindowHeight()}
+	setWindowTitle(got.window[1]) setWindowSize(got.window[4], got.window[5]) setWindowPosition(got.window[2], got.window[3])
+	return r
+end, {'SE Tests ş', 640, 360})
+T('window fullscreen, borderless, screen', function() setWindowBorderless(true) setWindowBorderless(false) setWindowFullscreen(isWindowFullscreen()) return {type(isWindowFullscreen()), getScreenResolutionX() > 0, getScreenResolutionY() > 0} end, {'boolean', true, true})
+T('vibrate/vibratePattern', function() vibrate() vibrate(0.05, 0.2, 0.5, 0) vibratePattern({0.05, 0.05, 0.05}, {1, 0, 1}) return true end, true)
+T('battery', function() local p = getBatteryPercent() return {p >= -1 and p <= 100, type(isBatteryCharging())} end, {true, 'boolean'})
+T('clipboard', function() local before = getClipboard() setClipboard('SE Tests') local now = getClipboard() setClipboard(before) return now end, 'SE Tests')
+----------------------------------------------------------------- os and io
+T('os: files and variables', function() local name = os.tmpname() local f = io.open(name, 'w') f:write('x') f:close() local moved = os.rename(name, name..'b') return {moved, os.remove(name..'b'), os.remove(name..'b') == nil, os.getenv('SE_NOT_THERE') == nil, type(os.getenv('PATH') or ''), type(os.time())} end, {true, true, true, true, 'string', 'number'})
+T('io: writing and reading', function()
+	local name = os.tmpname()
+	local f = io.open(name, 'w') f:write('one\n', 2, '\n3.5 rest') f:close()
+	f = io.open(name, 'a') f:write('\nlast ş') f:close()
+	f = io.open(name) local r = {f:read(), f:read('*n'), f:read('*l'), f:read('*n'), f:read(2), f:seek('set', 0), f:read('*a')} f:close()
+	local lines = {} for line in io.lines(name) do lines[#lines + 1] = line end
+	r[8], r[9], r[10] = #lines, lines[4], io.type(f)
+	os.remove(name)
+	return r
+end, {'one', 2, '', 3.5, ' r', 0, 'one\n2\n3.5 rest\nlast ş', 4, 'last ş', 'closed file'})
+T('io: reading and writing the same file', function()
+	local name = os.tmpname()
+	local f = io.open(name, 'w+') f:write('abcdef') f:seek('set', 2) f:write('XY') f:seek('set', 0) local a = f:read('*a') f:close()
+	f = io.open(name, 'r+') f:write('12') f:seek('set', 0) a = a..' '..f:read('*a') f:close() os.remove(name)
+	return a
+end, 'abXYef 12XYef')
+T('io: what goes wrong', function() local f, problem = io.open('/not/there') local g, denied = io.open('/not/there', 'w') return {f == nil, problem:find('No such file') ~= nil, g == nil, type(denied), (pcall(io.lines, '/not/there'))} end, {true, true, true, 'string', false})
+if buildTarget == 'linux' or buildTarget == 'mac' or buildTarget == 'windows' then
+	T('os.execute/io.popen', function() local p = io.popen('echo hi') local out = p:read() p:close() return {out, os.execute('exit 0'), os.execute()} end, {'hi', 0, 1})
+end
 ----------------------------------------------------------------- videos
 if playLuaVideoSprite then
 	W('playLuaVideoSprite', function() playLuaVideoSprite('v', 'setest', 0, 0, true) end, 1.5, function() return {luaVideoExists('v'), isLuaVideoPlaying('v'), getLuaVideoDuration('v') > 0, getLuaVideoTime('v') > 0} end, {true, true, true, true})
 	T('video rate and volume', function() setLuaVideoVolume('v', 0) setLuaVideoRate('v', 0.5) return getLuaVideoRate('v') end, 0.5)
+	T('video tracks and subtitles', function() setLuaVideoAudioTrack('v', 1) setLuaVideoSubtitleTrack('v', 0) return {#getLuaVideoAudioTracks('v'), #getLuaVideoSubtitleTracks('v'), getLuaVideoSubtitle('v')} end, {1, 0, ''})
+	W('setLuaVideoTime', function() setLuaVideoTime('v', 1) end, 0.3, function() local t = getLuaVideoTime('v') return t >= 0.9 and t < 1.8 end, true)
 	W('pauseLuaVideo', function() pauseLuaVideo('v') end, 0.4, function() return isLuaVideoPlaying('v') end, false)
 	W('resumeLuaVideo', function() resumeLuaVideo('v') end, 0.4, function() return isLuaVideoPlaying('v') end, true)
 	T('removeLuaVideo', function() removeLuaVideo('v') forceRemoveLuaVideo('v') return luaVideoExists('v') end, false)
 	W('onVideoFinished', function() playLuaVideoSprite('v2', 'setest') end, 6, function() return {got['video v2'], luaVideoExists('v2')} end, {true, false})
+	W('setLuaVideoLooped', function() got.looped = got['video v3'] playLuaVideoSprite('v3', 'setest') setLuaVideoLooped('v3', true) end, 4.5, function() local r = {got['video v3'] == nil, luaVideoExists('v3'), isLuaVideoPlaying('v3'), getLuaVideoTime('v3') < 2.5} removeLuaVideo('v3') return r end, {true, true, true, true})
 	W('startVideo', function() got.video = startVideo('setest', true, true) end, 0.8, function() return {got.video, runHaxeCode('return game.videoCutscene != null;')} end, {true, true})
 	W('after the video', function() end, 4, function() return true end, true)
 end
@@ -365,4 +414,7 @@ function seStep(elapsed)
 		if ok then waiting = test test.at = clock + test.delay else judge(test.name, false, e) end
 	else finish(test, test.run) end
 end
-function onUpdate(elapsed) seStep(elapsed) end
+function onUpdate(elapsed)
+	if getProperty('vi.length') then for i = 0, 7 do got.top = math.max(got.top, getProperty('vi.members['..i..'].scale.y')) end end
+	seStep(elapsed)
+end
