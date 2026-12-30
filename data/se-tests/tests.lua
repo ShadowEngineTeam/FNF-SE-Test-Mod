@@ -147,6 +147,8 @@ for i, c in ipairs({
 	{'lime.math.Vector2', {3, 4}, 'length', 5}, {'lime.math.Vector4', {1, 2, 3, 4}, 'w', 4}, {'lime.math.Rectangle', {1, 2, 3, 4}, 'right', 4},
 	{'animate.FlxAnimate', {2, 3}, 'x', 2}, {'hxffmpeg.flixel.FlxVideoSprite', {6, 7}, 'x', 6}
 }) do T('Lua uses ' .. c[1], function() createInstance('lc' .. i, c[1], c[2]) return getProperty('lc' .. i .. '.' .. c[3]) end, c[4]) end
+T('getPropertyFromClass: constants', function() return {getPropertyFromClass('flixel.util.FlxSort', 'ASCENDING'), getPropertyFromClass('openfl.ui.Keyboard', 'A'), getPropertyFromClass('openfl.events.Event', 'CHANGE'), getPropertyFromClass('flixel.util.FlxSort', 'NOT_THERE') == nil} end, {-1, 65, 'change', true})
+T('fields and methods of a FlxPoint', function() createInstance('cp', 'flixel.FlxSprite', {0, 0}) setProperty('cp.velocity.x', 3) setProperty('cp.velocity.y', 4) local l = getProperty('cp.velocity.length') callMethod('cp.velocity.scale', {2}) return {l, getProperty('cp.velocity.x')} end, {5, 6})
 T('getPropertyFromClass: openfl and lime', function() return {getPropertyFromClass('openfl.system.Capabilities', 'screenResolutionX') > 0, getPropertyFromClass('lime.system.System', 'platformName') ~= nil} end, {true, true})
 T('instanceArg', function() return callMethod('members.indexOf', {instanceArg('boyfriendGroup')}) >= 0 end, true)
 T('setVar/getVar', function() setVar('sv', {1, 2}) return getVar('sv') end, {1, 2})
