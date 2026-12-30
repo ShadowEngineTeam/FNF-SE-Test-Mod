@@ -1,7 +1,6 @@
 // The HScript half of the tests: the language, the engine's functions, then real key presses
 import flixel.util.FlxAxes;
 import haxe.ds.StringMap;
-import Reflect;
 import backend.ClientPrefs;
 import flixel.input.keyboard.FlxKey;
 using StringTools;

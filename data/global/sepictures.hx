@@ -1,5 +1,4 @@
 // Compares what is on screen with the approved pictures in pictures/. What does not look the same is saved to mods/se-tests-pictures/.
-import Reflect;
 import lime.graphics.Image;
 import backend.Main;
 import backend.Paths;

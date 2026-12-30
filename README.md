@@ -18,6 +18,7 @@ The window has to be 16:9. Phones are left out, as they have buttons on the scre
 - `data/se-tests/tests.hx`: the HScript tests, and the key presses.
 - `data/se-tests/scenes.hx`: what the pictures are taken of, with `scenes` in `tests.lua`.
 - `data/global/sepictures.hx`: takes and compares them.
+- `data/global.hx`: checks that a single global script gets everything too.
 - `data/global/se.hx`: keeps the results and walks through the menus. The list of callbacks is here.
 
 An engine function no test calls is listed as NEVER CALLED, so new ones can't be forgotten.

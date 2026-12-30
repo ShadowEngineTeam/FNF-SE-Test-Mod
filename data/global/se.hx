@@ -1,7 +1,5 @@
 // The part of the mod that lives through every state: it keeps the results and walks through the menus.
-import Reflect;
 import haxe.ds.StringMap;
-import Type;
 import flixel.input.keyboard.FlxKey;
 import hscript.SScript;
 import states.PlayState;
@@ -113,7 +111,7 @@ function onDestroy() FlxG.signals.postUpdate.remove(tick);
 function onStateCreatePre(state) {
 	if (Std.isOfType(state, PlayState) && PlayState.SONG != null && PlayState.SONG.song == 'SE Tests') {
 		if (run() == null || !run().next)
-			FlxG.save.data.seTests = {phase: 'start', pass: 0, pictures: 0, same: 0, fail: [], called: new StringMap(), engine: [], hooks: new StringMap(), step: 0, next: false, sub: '', subArg: 0};
+			FlxG.save.data.seTests = {phase: 'start', pass: 0, pictures: 0, same: 0, fail: [], called: new StringMap(), engine: [], hooks: new StringMap(), globals: new StringMap(), step: 0, next: false, sub: '', subArg: 0};
 		run().next = false;
 	}
 	// They only last as long as the state

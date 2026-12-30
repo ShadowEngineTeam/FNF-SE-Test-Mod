@@ -6,6 +6,9 @@ import states.FreeplayState;
 function onCreatePost() {
 	var r = SE.run();
 	SE.judge('switchScriptedState', true, getVar('results lua'), true);
+	var globals = [for (n in r.globals.keys()) n];
+	globals.sort((a, b) -> a < b ? -1 : 1);
+	SE.judge('data/global.hx', true, globals, ['beat true', 'section true', 'state switch', 'step true', 'update', 'update post', 'update while paused']);
 	var never = r.engine.filter((n) -> !r.called.exists(n));
 	var all = [for (n in (SE.HOOKS + ' ' + SE.LUA_ONLY).split(' ')) 'lua ' + n].concat([for (n in SE.HOOKS.split(' ')) 'hx ' + n]);
 	var hooks = all.filter((n) -> !r.hooks.exists(n));
