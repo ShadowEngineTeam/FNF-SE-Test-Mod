@@ -132,6 +132,8 @@ T('addToGroup/removeFromGroup', function() makeLuaSprite('g') local n = getPrope
 T('callMethod', function() callMethod('p.setPosition', {3, 4}) return {getProperty('p.x'), getProperty('p.y')} end, {3, 4})
 T('callMethodFromClass', function() return callMethodFromClass('flixel.math.FlxMath', 'bound', {9, 1, 5}) end, 5)
 T('createInstance/addInstance', function() createInstance('ci', 'flixel.FlxSprite', {5, 6}) addInstance('ci', true) return {getProperty('ci.x'), callMethod('members.indexOf', {instanceArg('ci')}) >= 0} end, {5, true})
+T('createInstance: a typedef', function() createInstance('cg', 'flixel.group.FlxGroup') return getProperty('cg.length') end, 0)
+T('getPropertyFromClass: openfl and lime', function() return {getPropertyFromClass('openfl.system.Capabilities', 'screenResolutionX') > 0, getPropertyFromClass('lime.system.System', 'platformName') ~= nil} end, {true, true})
 T('instanceArg', function() return callMethod('members.indexOf', {instanceArg('boyfriendGroup')}) >= 0 end, true)
 T('setVar/getVar', function() setVar('sv', {1, 2}) return getVar('sv') end, {1, 2})
 T('an error can be caught, and names the function', function() local ok, e = pcall(function() removeFromGroup('grpNoteSplashes', 99999) end) return {ok, tostring(e):find('removeFromGroup') ~= nil} end, {false, true})
@@ -404,7 +406,7 @@ end
 function seRestart() called.restartSong = true send('restarted') restartSong(true) end
 function seExit() called.exitSong = true send('exited') exitSong(true) end
 
-function seResults() called.switchScriptedState = true send('finished') switchScriptedState('se_states/results', {7}) end
+function seResults() called.switchScriptedState = true send('finished') switchScriptedState('se_states/libs', {}) end
 
 -- What the pictures are taken of, see scenes.hx
 local scenes = {}
