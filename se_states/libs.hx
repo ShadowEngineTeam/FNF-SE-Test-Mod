@@ -214,6 +214,7 @@ import lime.ui.GamepadButton;
 import lime.ui.ScanCode;
 import lime.utils.AssetType;
 import backend.io.File;
+import objects.HealthIcon;
 import backend.Paths;
 import backend.Funkin;
 import psychlua.ScriptedState;
@@ -222,6 +223,7 @@ class Counter extends FlxBasic { public var n = 0; public function new() { super
 class Box extends Sprite { public function new() { super(); addChild(new Shape()); } }
 class Clip extends FlxVideoSprite { public var n = 0; public function new() { super(); } override function update(e) { super.update(e); n++; } }
 class Sky extends FlxBackdrop { public var ran = [0, 0, 0]; public function new(g) { super(g); } override function update(e) { super.update(e); ran[0]++; } override function draw() { super.draw(); ran[1]++; } override function kill() { super.kill(); ran[2]++; } }
+class Quiet extends HealthIcon { public var ran = 0; public function new() { super('bf'); } override function hurt(n) { ran += n; } }
 class Menu extends FlxSubState { public var n = 3; public function new() { super(); } }
 
 function pic() return new BitmapData(64, 64, true, 0xFF8040C0); // A new one each time, as flixel frees it with its last sprite
@@ -389,8 +391,10 @@ function onCreatePost() {
 	eq('lime Image', () -> { final i = new Image(null, 0, 0, 8, 8, 0xFF0000FF); i.resize(16, 16); return i.encode().length > 20 ? i.width : -1; }, 16);
 	eq('lime Promise + Future', () -> { final p = new Promise(); var r = 0; p.future.onComplete(v -> r = v); p.complete(4); return r; }, 4);
 	eq('lime ThreadPool', () -> { final t = new ThreadPool(1, 1); final r = t.activeJobs; t.cancel(); return r; }, 0);
+	eq('lime storage directory', () -> [LimeSystem.applicationStorageDirectory.indexOf('MyCompany'), LimeSystem.applicationStorageDirectory.indexOf('MyApplication')], [-1, -1]);
 	eq('lime System', () -> [LimeSystem.platformName != null, LimeSystem.getDisplay(0) != null, LimeSystem.getTimer() > 0], [true, true, true]);
 	eq('lime KeyCode', () -> KeyCode.RETURN, 13);
+	eq('lime typed arrays by index', () -> { final f = new Float32Array([1.5, 2]), u = new UInt8Array(3), i = new Int32Array([7]); f[1] = 4.5; f[0] += 1; u[2] = 258; i[0]++; return [f[0], f[1], u[2], i[0], f[9], new Matrix4()[5]]; }, [2.5, 4.5, 2, 8, null, 1]);
 	eq('lime typed arrays', () -> [new Float32Array(4).byteLength, new UInt8Array([1, 2, 3]).length, new Int32Array([5]).byteLength], [16, 3, 4]);
 	eq('lime DataView', () -> { final d = new DataView(new ArrayBuffer(8)); d.setInt16(0, 513, true); return d.getUint8(0); }, 1);
 	eq('lime AudioSource', () -> { final a = new AudioSource(AudioBuffer.fromBytes(wav())); final r = Math.round(a.length); a.dispose(); return r; }, 100);
@@ -404,6 +408,7 @@ function onCreatePost() {
 	eq('class extends openfl Sprite', () -> { final c = new Box(); FlxG.stage.addChild(c); FlxG.stage.removeChild(c); return c.numChildren; }, 1);
 	eq('class extends FlxVideoSprite', () -> { final c = new Clip(); final r = [c.load(Paths.video('setest')), c.n]; add(c); c.update(0.1); r.push(c.n); remove(c, true); c.destroy(); return r; }, [true, 0, 1]);
 	eq('a folder with the wrong case', () -> [File.getContent(Paths.modFolders('data/se-case/mixed.txt')), File.getContent(Paths.modFolders('data/se-case/none.txt'))], ['found', null]);
+	eq('class overrides any inherited function', () -> { final c = new Quiet(); c.hurt(3); final r = c.ran; c.destroy(); return r; }, 3);
 	eq('class extends FlxSubState', () -> { final c = new Menu(); final r = c.n; c.destroy(); return r; }, 3);
 }
 

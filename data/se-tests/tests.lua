@@ -133,6 +133,20 @@ T('callMethod', function() callMethod('p.setPosition', {3, 4}) return {getProper
 T('callMethodFromClass', function() return callMethodFromClass('flixel.math.FlxMath', 'bound', {9, 1, 5}) end, 5)
 T('createInstance/addInstance', function() createInstance('ci', 'flixel.FlxSprite', {5, 6}) addInstance('ci', true) return {getProperty('ci.x'), callMethod('members.indexOf', {instanceArg('ci')}) >= 0} end, {5, true})
 T('createInstance: a typedef', function() createInstance('cg', 'flixel.group.FlxGroup') return getProperty('cg.length') end, 0)
+-- Library classes from Lua: class, arguments, what to read, wanted
+for i, c in ipairs({
+	{'flixel.FlxObject', {1, 2, 30, 40}, 'width', 30}, {'flixel.text.FlxText', {0, 0, 100, 'hey', 12}, 'text', 'hey'}, {'flixel.ui.FlxBar', {5, 6}, 'x', 5},
+	{'flixel.ui.FlxButton', {7, 8, 'ok'}, 'label.text', 'ok'}, {'flixel.group.FlxSpriteGroup', {9, 1}, 'x', 9}, {'flixel.math.FlxRect', {1, 2, 3, 4}, 'height', 4},
+	{'flixel.math.FlxMatrix', {2, 0, 0, 3, 4, 5}, 'tx', 4}, {'flixel.math.FlxRandom', {77}, 'initialSeed', 77}, {'flixel.util.FlxTimer', {}, 'active', false},
+	{'flixel.effects.particles.FlxEmitter', {3, 4, 5}, 'maxSize', 5}, {'flixel.tile.FlxTilemap', {}, 'widthInTiles', 0}, {'flixel.path.FlxPath', {}, 'speed', 0},
+	{'flixel.addons.display.FlxBackdrop', {}, 'x', 0}, {'flixel.addons.effects.FlxSkewedSprite', {4, 5}, 'skew.x', 0},
+	{'flixel.addons.text.FlxTypeText', {0, 0, 90, 'typed'}, '_finalText', 'typed'},
+	{'openfl.geom.Point', {3, 4}, 'length', 5}, {'openfl.geom.Rectangle', {1, 2, 3, 4}, 'bottom', 6}, {'openfl.geom.ColorTransform', {0.5}, 'redMultiplier', 0.5}, {'openfl.geom.Vector3D', {0, 3, 4}, 'length', 5},
+	{'openfl.display.BitmapData', {8, 9}, 'height', 9}, {'openfl.display.Shape', {}, 'visible', true}, {'openfl.text.TextFormat', {'_sans', 20}, 'size', 20}, {'openfl.media.SoundTransform', {0.5, -1}, 'pan', -1},
+	{'openfl.filters.BlurFilter', {3, 5}, 'blurY', 5}, {'openfl.filters.GlowFilter', {255, 0.5}, 'alpha', 0.5}, {'openfl.net.URLRequest', {'a.txt'}, 'url', 'a.txt'}, {'openfl.events.Event', {'hi'}, 'type', 'hi'},
+	{'lime.math.Vector2', {3, 4}, 'length', 5}, {'lime.math.Vector4', {1, 2, 3, 4}, 'w', 4}, {'lime.math.Rectangle', {1, 2, 3, 4}, 'right', 4},
+	{'animate.FlxAnimate', {2, 3}, 'x', 2}, {'hxffmpeg.flixel.FlxVideoSprite', {6, 7}, 'x', 6}
+}) do T('Lua uses ' .. c[1], function() createInstance('lc' .. i, c[1], c[2]) return getProperty('lc' .. i .. '.' .. c[3]) end, c[4]) end
 T('getPropertyFromClass: openfl and lime', function() return {getPropertyFromClass('openfl.system.Capabilities', 'screenResolutionX') > 0, getPropertyFromClass('lime.system.System', 'platformName') ~= nil} end, {true, true})
 T('instanceArg', function() return callMethod('members.indexOf', {instanceArg('boyfriendGroup')}) >= 0 end, true)
 T('setVar/getVar', function() setVar('sv', {1, 2}) return getVar('sv') end, {1, 2})
