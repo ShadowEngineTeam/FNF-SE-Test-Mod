@@ -23,3 +23,13 @@ The window has to be 16:9. Phones are left out, as they have buttons on the scre
 - `data/global/se.hx`: keeps the results and walks through the menus. The list of callbacks is here.
 
 An engine function no test calls is listed as NEVER CALLED, so new ones can't be forgotten.
+
+## CPPIA
+
+`cppia/source` has the same library tests in compiled Haxe, and tests of the language itself. They run by themselves with the others once they are built, for the exact version of the engine they run on:
+
+```bash
+haxe --cwd cppia --class-path source <stubs.hxml> Main -debug --cppia ../<name of this folder>.cppia
+```
+
+Shadow Code writes `stubs.hxml` when it opens a mod from the engine (Master Editor Menu), and can build it too.

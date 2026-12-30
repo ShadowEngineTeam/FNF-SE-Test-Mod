@@ -416,7 +416,7 @@ var at = 0;
 var frames = 0;
 var undo = null;
 function onUpdate(elapsed) {
-	if (at >= SHOWN.length) { at = -1; Funkin.switchState(ScriptedState, ['se_states/results', [7]]); }
+	if (at >= SHOWN.length) { if (SE.run().cppiaRunning == true) return; /* cppia/source runs here too */ at = -1; Funkin.switchState(ScriptedState, ['se_states/results', [7]]); }
 	if (at < 0) return;
 	final name = 'libs: ' + SHOWN[at][0];
 	try {
