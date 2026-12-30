@@ -11,6 +11,7 @@ import states.MainMenuState;
 import states.ModsMenuState;
 import states.TitleState;
 import substates.Prompt;
+import backend.ClientPrefs;
 import backend.Funkin;
 import backend.input.PreciseInput;
 
@@ -30,8 +31,8 @@ function key(name, down) {
 var held = []; // Not a timer, as those stop while the game is paused
 function press(name) { key(name, true); held.push([name, 0.08]); }
 
-SScript.globalVariables.set('SE', {
-	run: run, press: press, HOOKS: HOOKS, LUA_ONLY: LUA_ONLY, TOUCH: TOUCH,
+final SE = { // sepictures.hx adds to it
+	mine: null, run: run, press: press, HOOKS: HOOKS, LUA_ONLY: LUA_ONLY, TOUCH: TOUCH,
 	judge: (name, ok, got, want) -> {
 		if (ok && Std.string(got) == Std.string(want)) run().pass++;
 		else run().fail.push('HScript ' + name + ': ' + (ok ? 'got ' + got + ', wanted ' + want : got));
@@ -40,7 +41,8 @@ SScript.globalVariables.set('SE', {
 		var r = run(); // Kept here, as reloading the mods destroys this script before the states'
 		if (r != null) for (name in (HOOKS + ' ' + TOUCH).split(' ')) script.set(name, Reflect.makeVarArgs((args) -> { r.hooks.set('hx ' + name, true); return null; }));
 	}
-});
+};
+SScript.globalVariables.set('SE', SE);
 
 function pick() {
 	var s = FlxG.state;
@@ -61,7 +63,8 @@ var STEPS = [
 	['states.FreeplayState', () -> { press('R'); }],
 	['states.FreeplayState', () -> { press('RIGHT'); }, 'substates.ResetScoreSubState'],
 	['states.FreeplayState', () -> { press('ESCAPE'); }, 'substates.ResetScoreSubState'],
-	['states.FreeplayState', () -> { Funkin.switchState(MainMenuState); }],
+	['states.FreeplayState', () -> { MainMenuState.curSelected = 0; Funkin.switchState(MainMenuState); }],
+	['states.MainMenuState', () -> { FlxG.camera.snapToTarget(); SE.take('mainmenu', SE.unfreeze); }],
 	['states.MainMenuState', () -> { press('DOWN'); }],
 	['states.MainMenuState', () -> { FlxG.state.persistentUpdate = false; FlxG.state.switchSubState(Prompt, ['SE Tests: OK', 0, null, null, false]); }],
 	['states.MainMenuState', () -> { press('ENTER'); }, 'substates.Prompt'],
@@ -80,6 +83,8 @@ var STEPS = [
 		for (i in 0...s.loadedWeeks.length) if (s.loadedWeeks[i].fileName == 'se-tests') StoryMenuState.curWeek = i;
 		s.changeWeek(0);
 		run().phase = 'results';
+		SE.mine = ClientPrefs.data; // The pictures are of the default settings
+		ClientPrefs.data = ClientPrefs.defaultData;
 		press('ENTER');
 	}]
 ];
@@ -108,7 +113,7 @@ function onDestroy() FlxG.signals.postUpdate.remove(tick);
 function onStateCreatePre(state) {
 	if (Std.isOfType(state, PlayState) && PlayState.SONG != null && PlayState.SONG.song == 'SE Tests') {
 		if (run() == null || !run().next)
-			FlxG.save.data.seTests = {phase: 'start', pass: 0, fail: [], called: new StringMap(), engine: [], hooks: new StringMap(), step: 0, next: false, sub: '', subArg: 0};
+			FlxG.save.data.seTests = {phase: 'start', pass: 0, pictures: 0, same: 0, fail: [], called: new StringMap(), engine: [], hooks: new StringMap(), step: 0, next: false, sub: '', subArg: 0};
 		run().next = false;
 	}
 	// They only last as long as the state

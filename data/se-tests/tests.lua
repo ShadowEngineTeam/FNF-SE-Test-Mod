@@ -308,7 +308,10 @@ T('removing a trail', function() removeLuaSprite('tr') removeLuaSprite('tr2') re
 W('makeLuaTypeText/startTypeText', function() makeLuaTypeText('ty', 'Hello', 300, 5, 5) setTextSize('ty', 20) addLuaText('ty') startTypeText('ty', 0.02, 'setest') end, 0.8, function() return {getTextString('ty'), got.typed, getTextSize('ty')} end, {'Hello', 'ty', 20})
 W('resetTypeText/skipTypeText', function() resetTypeText('ty', 'Something else') startTypeText('ty', 5) got.before = getTextString('ty') skipTypeText('ty') end, 0.2, function() local t = getTextString('ty') removeLuaText('ty') return {got.before, t} end, {'', 'Something else'})
 W('a visualizer while muted', function() makeLuaVisualizer('vm', 10, 20, 160, 90, 8) addLuaSprite('vm', true) setPropertyFromClass('flixel.FlxG', 'sound.muted', true) end, 0.6, function() local top = 0 for i = 0, 7 do top = math.max(top, getProperty('vm.members['..i..'].scale.y')) end setPropertyFromClass('flixel.FlxG', 'sound.muted', false) removeLuaSprite('vm') return top end, 0)
-W('a visualizer at half the volume', function() makeLuaVisualizer('vh', 10, 20, 160, 90, 8) addLuaSprite('vh', true) oldVolume = getPropertyFromClass('flixel.FlxG', 'sound.volume') setPropertyFromClass('flixel.FlxG', 'sound.volume', 0.0316) end, 0.6, function() local top = 0 for i = 0, 7 do top = math.max(top, getProperty('vh.members['..i..'].scale.y')) end setPropertyFromClass('flixel.FlxG', 'sound.volume', oldVolume) removeLuaSprite('vh') return top > 0 and top <= 45.1 end, true)
+W('a visualizer at half the volume', function()
+	makeLuaVisualizer('vh', 10, 20, 160, 90, 8) addLuaSprite('vh', true) oldVolume = getPropertyFromClass('flixel.FlxG', 'sound.volume') setPropertyFromClass('flixel.FlxG', 'sound.volume', 0.0316)
+	got.top = 0 got.sample = function() for i = 0, 7 do got.top = math.max(got.top, getProperty('vh.members['..i..'].scale.y')) end end -- The song is quiet at times
+end, 1, function() got.sample = nil setPropertyFromClass('flixel.FlxG', 'sound.volume', oldVolume) removeLuaSprite('vh') return got.top > 0 and got.top <= 45.1 end, true)
 W('makeLuaVisualizer', function() makeLuaVisualizer('vi', 10, 20, 160, 90, 8, 'FF0000') setObjectCamera('vi', 'hud') addLuaSprite('vi', true) end, 1, function()
 	local r = {getProperty('vi.length'), got.top > 0 and got.top <= 90, getProperty('vi.members[0].color')} removeLuaSprite('vi') return r
 end, {8, true, -65536})
@@ -342,6 +345,7 @@ T('io: reading and writing the same file', function()
 end, 'abXYef 12XYef')
 T('io: bytes, not only text', function() local name = os.tmpname() local all = '' for i = 0, 255 do all ..= string.char(i) end local f = io.open(name, 'wb') f:write(all) f:close() f = io.open(name, 'rb') local back = f:read('*a') f:close() os.remove(name) return {#back, back == all} end, {256, true})
 T('loadstring, dofile, loadfile', function() local name = os.tmpname() local f = io.open(name, 'w') f:write('return 6 * 7') f:close() local r = {loadstring('return 1 + ...')(2), dofile(name), loadfile(name)()} os.remove(name) return r end, {3, 42, 42})
+T('load', function() local parts = {'return ', '6 * ', '7'} return {load(function() return table.remove(parts, 1) end)(), load('return ...', 'chunk')(3), load('x =') == nil} end, {42, 3, true})
 T('require', function() local a = require('extra.module') return {a.name, a == require('extra.module'), pcall(require, 'not.there') == false, require('../../extra/module').name} end, {'extra.module', true, true, 'no name'})
 T('bit', function() return {bit.tohex(-1), bit.bswap(1), bit.rol(1, 33), bit.arshift(-8, 1)} end, {'ffffffff', 16777216, 2, -4})
 T('string.dump', function() local n = 5 local add = loadstring(string.dump(function(a, b) return a + b end)) return {add(3, 4), pcall(string.dump, print), loadstring((string.dump(add):sub(1, 30))) == nil} end, {7, false, true})
@@ -387,7 +391,7 @@ local visits = {
 	revived = function() report.pass += 1 runTimer('se next', 0.5) got.next = function()
 		playMusic('setest', 0.5, true) judge('playMusic', true, getPropertyFromClass('flixel.FlxG', 'sound.music.volume'), 0.5) called.endSong = true send('ended') endSong()
 	end end,
-	results = function() runTimer('se next', 0.5) got.next = function() called.switchScriptedState = true send('finished') switchScriptedState('se_states/results', {7}) end end,
+	results = function() callOnHScript('sePictures') end,
 }
 
 function onSongStart()
@@ -400,6 +404,55 @@ end
 function seRestart() called.restartSong = true send('restarted') restartSong(true) end
 function seExit() called.exitSong = true send('exited') exitSong(true) end
 
+function seResults() called.switchScriptedState = true send('finished') switchScriptedState('se_states/results', {7}) end
+
+-- What the pictures are taken of, see scenes.hx
+local scenes = {}
+local function put(tag, scale) setObjectCamera(tag, 'other') if scale then scaleObject(tag, scale, scale) end addLuaSprite(tag, true) end
+local function person(tag, x, y, scale) makeLuaSprite(tag, 'setest', x, y) put(tag, scale or 3) end
+function scenes.sprites()
+	makeLuaSprite('p box', nil, 40, 40) makeGraphic('p box', 160, 100, 'FF8800') put('p box')
+	person('p plain', 240, 40)
+	person('p flip', 460, 40) setProperty('p flip.flipX', true) setProperty('p flip.flipY', true)
+	person('p angle', 700, 40) setProperty('p angle.angle', 30)
+	person('p alpha', 960, 40) setProperty('p alpha.alpha', 0.4)
+	person('p color', 40, 200) setProperty('p color.color', getColorFromHex('FF00FF'))
+	makeLuaSprite('p back', nil, 260, 190) makeGraphic('p back', 700, 130, '4060A0') put('p back')
+	for i, mode in ipairs({'add', 'multiply', 'screen'}) do person('p '..mode, 60 + i * 220, 205) setBlendMode('p '..mode, mode) end
+	makeAnimatedLuaSprite('p anim', 'setest', 1010, 190) addAnimationByPrefix('p anim', 'jump', 'jump') playAnim('p anim', 'jump', true) put('p anim', 5)
+	makeSkewedLuaSprite('p skew', 'setest', 80, 380, 20, 0) put('p skew', 4)
+	makeLuaSprite('p first', nil, 480, 380) makeGraphic('p first', 120, 120, 'FF0000') put('p first')
+	makeLuaSprite('p second', nil, 540, 430) makeGraphic('p second', 120, 120, '00FF00') put('p second')
+	setObjectOrder('p first', getObjectOrder('p second') + 1)
+	person('p clip', 800, 380, 4) runHaxeCode('game.modchartSprites.get("p clip").clipRect = new flixel.math.FlxRect(16, 8, 32, 16);')
+	makeLuaSprite('p stretch', 'setest', 40, 590) setGraphicSize('p stretch', 1200, 90) put('p stretch')
+end
+function scenes.words()
+	for i, align in ipairs({'left', 'center', 'right'}) do
+		makeLuaText('t '..align, 'Text '..align, 380, 40 + (i - 1) * 410, 250) setTextSize('t '..align, 32) setTextAlignment('t '..align, align)
+		setTextColor('t '..align, ({'FFFFFF', 'FFCC00', '00FFFF'})[i]) setObjectCamera('t '..align, 'other') addLuaText('t '..align)
+	end
+	for i, style in ipairs({'outline', 'shadow', 'none'}) do
+		makeLuaText('b '..style, style, 380, 40 + (i - 1) * 410, 330) setTextSize('b '..style, 64) setTextBorder('b '..style, 5, 'FF0000', style) setObjectCamera('b '..style, 'other') addLuaText('b '..style)
+	end
+	makeLuaText('t wrap', 'A long text that has to go on in the next line, as it does not fit in this one', 500, 40, 460) setTextSize('t wrap', 28) setObjectCamera('t wrap', 'other') addLuaText('t wrap')
+end
+function scenes.effects()
+	makeLuaBackdrop('e back', 'setest') scaleObject('e back', 2, 2) setObjectCamera('e back', 'other') setProperty('e back.alpha', 0.3) addLuaSprite('e back', true)
+	person('e shader', 100, 100, 6)
+	runHaxeCode([[
+		var shader = new flixel.addons.display.FlxRuntimeShader('#pragma header\nvoid main() { vec4 c = flixel_texture2D(bitmap, openfl_TextureCoordv); gl_FragColor = vec4(vec3(c.a) - c.rgb, c.a); }');
+		game.modchartSprites.get('e shader').shader = shader;
+	]])
+	makeLuaCamera('e cam') runHaxeCode([[
+		var cam = game.modchartCameras.get('e cam');
+		cam.setPosition(640, 60); cam.setSize(560, 300); cam.zoom = 1.5; cam.angle = 10; cam.bgColor = 0xFF204020;
+	]])
+	makeLuaSprite('e in cam', 'setest', 200, 100) scaleObject('e in cam', 3, 3) setObjectCamera('e in cam', 'e cam') addLuaSprite('e in cam', true)
+	person('e filter', 100, 420, 6) runHaxeCode([[ game.camOther.filters = [new openfl.filters.ColorMatrixFilter([1, 0, 0, 0, 0, 0, 0.7, 0, 0, 0, 0, 0, 0.7, 0, 0, 0, 0, 0, 1, 0])]; ]])
+end
+function seScene(name) scenes[name]() end
+
 local timer = onTimerCompleted
 function onTimerCompleted(tag, loops, left)
 	timer(tag, loops, left)
@@ -411,6 +464,7 @@ local function finish(test, check) local ok, result = pcall(check) judge(test.na
 function seStep(elapsed)
 	if not running then return end
 	clock += elapsed
+	if got.sample then got.sample() end
 	if waiting then
 		if clock < waiting.at then return end
 		finish(waiting, waiting.check) waiting = nil

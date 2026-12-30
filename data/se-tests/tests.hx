@@ -105,7 +105,8 @@ function playing() {
 	after(0.3, () -> SE.press('F9'));
 	after(0.03, () -> ck('a pressed key', () -> keyboardPressed('F9'), true));
 	after(4, () -> { ClientPrefs.data.ghostTapping = ghost; SE.press('ENTER'); });
-	after(1, () -> { ck('the pause menu opens', () -> game.paused, true); SE.press('DOWN'); });
+	after(0.1, () -> ck('botplay before does not raise the accuracy', () -> game.totalPlayed > 0 && game.totalNotesHit <= game.totalPlayed, true));
+	after(0.9, () -> { ck('the pause menu opens', () -> game.paused, true); SE.press('DOWN'); });
 	after(0.5, () -> SE.press('UP'));
 	after(0.5, () -> SE.press('ENTER'));
 	after(1.5, () -> { ck('and closes', () -> game.paused, false); alive = false; game.callOnLuas('seRestart'); });

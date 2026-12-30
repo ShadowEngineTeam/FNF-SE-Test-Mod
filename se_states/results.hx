@@ -10,7 +10,7 @@ function onCreatePost() {
 	var all = [for (n in (SE.HOOKS + ' ' + SE.LUA_ONLY).split(' ')) 'lua ' + n].concat([for (n in SE.HOOKS.split(' ')) 'hx ' + n]);
 	var hooks = all.filter((n) -> !r.hooks.exists(n));
 	var text = 'SE TESTS\n' + r.pass + ' passed, ' + r.fail.length + ' failed\nFunctions: ' + (r.engine.length - never.length) + ' of ' + r.engine.length + ' called'
-		+ '\nCallbacks: ' + (all.length - hooks.length) + ' of ' + all.length + ' reached\n\n'
+		+ '\nCallbacks: ' + (all.length - hooks.length) + ' of ' + all.length + ' reached\nPictures: ' + r.same + ' of ' + r.pictures + ' look the same\n\n'
 		+ (r.fail.length > 0 ? 'FAILED\n' + r.fail.join('\n') + '\n\n' : '') + (never.length > 0 ? 'NEVER CALLED\n' + never.join(', ') + '\n\n' : '')
 		+ (hooks.length > 0 ? 'NEVER REACHED\n' + hooks.join(', ') + '\n\n' : '') + 'Touch only, not counted: ' + SE.TOUCH;
 	try File.saveContent(Paths.mods('se-tests-results.txt'), text) catch (e) {}
