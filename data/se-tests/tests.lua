@@ -308,6 +308,7 @@ T('removing a trail', function() removeLuaSprite('tr') removeLuaSprite('tr2') re
 W('makeLuaTypeText/startTypeText', function() makeLuaTypeText('ty', 'Hello', 300, 5, 5) setTextSize('ty', 20) addLuaText('ty') startTypeText('ty', 0.02, 'setest') end, 0.8, function() return {getTextString('ty'), got.typed, getTextSize('ty')} end, {'Hello', 'ty', 20})
 W('resetTypeText/skipTypeText', function() resetTypeText('ty', 'Something else') startTypeText('ty', 5) got.before = getTextString('ty') skipTypeText('ty') end, 0.2, function() local t = getTextString('ty') removeLuaText('ty') return {got.before, t} end, {'', 'Something else'})
 W('a visualizer while muted', function() makeLuaVisualizer('vm', 10, 20, 160, 90, 8) addLuaSprite('vm', true) setPropertyFromClass('flixel.FlxG', 'sound.muted', true) end, 0.6, function() local top = 0 for i = 0, 7 do top = math.max(top, getProperty('vm.members['..i..'].scale.y')) end setPropertyFromClass('flixel.FlxG', 'sound.muted', false) removeLuaSprite('vm') return top end, 0)
+W('a visualizer at half the volume', function() makeLuaVisualizer('vh', 10, 20, 160, 90, 8) addLuaSprite('vh', true) oldVolume = getPropertyFromClass('flixel.FlxG', 'sound.volume') setPropertyFromClass('flixel.FlxG', 'sound.volume', 0.0316) end, 0.6, function() local top = 0 for i = 0, 7 do top = math.max(top, getProperty('vh.members['..i..'].scale.y')) end setPropertyFromClass('flixel.FlxG', 'sound.volume', oldVolume) removeLuaSprite('vh') return top > 0 and top <= 45.1 end, true)
 W('makeLuaVisualizer', function() makeLuaVisualizer('vi', 10, 20, 160, 90, 8, 'FF0000') setObjectCamera('vi', 'hud') addLuaSprite('vi', true) end, 1, function()
 	local r = {getProperty('vi.length'), got.top > 0 and got.top <= 90, getProperty('vi.members[0].color')} removeLuaSprite('vi') return r
 end, {8, true, -65536})
@@ -343,6 +344,10 @@ T('io: bytes, not only text', function() local name = os.tmpname() local all = '
 T('loadstring, dofile, loadfile', function() local name = os.tmpname() local f = io.open(name, 'w') f:write('return 6 * 7') f:close() local r = {loadstring('return 1 + ...')(2), dofile(name), loadfile(name)()} os.remove(name) return r end, {3, 42, 42})
 T('require', function() local a = require('extra.module') return {a.name, a == require('extra.module'), pcall(require, 'not.there') == false, require('../../extra/module').name} end, {'extra.module', true, true, 'no name'})
 T('bit', function() return {bit.tohex(-1), bit.bswap(1), bit.rol(1, 33), bit.arshift(-8, 1)} end, {'ffffffff', 16777216, 2, -4})
+T('string.dump', function() local n = 5 local add = loadstring(string.dump(function(a, b) return a + b end)) return {add(3, 4), pcall(string.dump, print), loadstring((string.dump(add):sub(1, 30))) == nil} end, {7, false, true})
+T('debug.sethook', function() local lines = 0 debug.sethook(function() lines = lines + 1 end, 'l') local x = os.time()
+	x = x + 1
+	debug.sethook() debug.sethook(function() error('too long', 0) end, '', 10000) local ok, why = pcall(function() while true do end end) debug.sethook() return {lines >= 2, ok, why, debug.gethook() == nil} end, {true, false, 'too long', true})
 T('debug.getinfo', function() local i = debug.getinfo(1) return {i.source:sub(1, 1), i.short_src:find('tests.lua') ~= nil, i.what, i.currentline > 100} end, {'@', true, 'Lua', true})
 T('io: what goes wrong', function() local f, problem = io.open('/not/there') local g, denied = io.open('/not/there', 'w') return {f == nil, problem:find('No such file') ~= nil, g == nil, type(denied), (pcall(io.lines, '/not/there'))} end, {true, true, true, 'string', false})
 if buildTarget == 'linux' or buildTarget == 'mac' or buildTarget == 'windows' then
