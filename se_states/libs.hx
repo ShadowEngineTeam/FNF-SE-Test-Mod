@@ -220,6 +220,8 @@ import psychlua.ScriptedState;
 
 class Counter extends FlxBasic { public var n = 0; public function new() { super(); } override function update(e) { super.update(e); n++; } }
 class Box extends Sprite { public function new() { super(); addChild(new Shape()); } }
+class Clip extends FlxVideoSprite { public var n = 0; public function new() { super(); } override function update(e) { super.update(e); n++; } }
+class Sky extends FlxBackdrop { public var ran = [0, 0, 0]; public function new(g) { super(g); } override function update(e) { super.update(e); ran[0]++; } override function draw() { super.draw(); ran[1]++; } override function kill() { super.kill(); ran[2]++; } }
 class Menu extends FlxSubState { public var n = 3; public function new() { super(); } }
 
 function pic() return new BitmapData(64, 64, true, 0xFF8040C0); // A new one each time, as flixel frees it with its last sprite
@@ -280,6 +282,7 @@ final SHOWN = [
 	['flixel: path', _ -> { final s = box(); s.path = new FlxPath([new FlxPoint(0, 0), new FlxPoint(50, 50)]).start(null, 50); return put(s); }],
 	['flixel: sound', _ -> { final a = AudioBuffer.fromBytes(wav()); final s = new FlxSound().loadEmbedded(Sound.fromAudioBuffer(a)); s.volume = 0; s.play(); return () -> { s.stop(); s.destroy(); }; }],
 	['addons: backdrop', _ -> put(new FlxBackdrop(pic()))],
+	['class overrides inherited functions', _ -> { final c = new Sky(pic()); final u = put(c); return () -> { c.kill(); final r = c.ran; if (r[0] < 1 || r[1] < 1 || r[2] != 1 || c.alive) throw 'the game ran them ' + r; u(); }; }],
 	['addons: trail', _ -> { final s = box(); final t = new FlxTrail(s); final u = put(s), v = put(t); return () -> { v(); u(); }; }],
 	['addons: trail area', _ -> { final s = box(); final t = new FlxTrailArea(0, 0, 100, 100); t.add(s); for (n in 0...3) try { t.draw(); Sys.println('trail draw $n ok'); } catch (e) Sys.println('trail draw $n ' + e + ' ' + @:privateAccess t._areaPixels + ' ' + s.graphic + s.pixels + s.framePixels); final u = put(s), v = put(t); return () -> { v(); u(); }; }],
 	['addons: skewed', _ -> { final s = new FlxSkewedSprite(); s.makeGraphic(20, 20, -1, true); s.skew.x = 20; return put(s); }],
@@ -399,6 +402,8 @@ function onCreatePost() {
 	eq('haxe Bytes', () -> { final o = new BytesOutput(); o.writeInt32(9); return new BytesInput(o.getBytes()).readInt32(); }, 9);
 	eq('class extends FlxBasic', () -> { final c = new Counter(); add(c); c.update(0.1); remove(c, true); return c.n; }, 1);
 	eq('class extends openfl Sprite', () -> { final c = new Box(); FlxG.stage.addChild(c); FlxG.stage.removeChild(c); return c.numChildren; }, 1);
+	eq('class extends FlxVideoSprite', () -> { final c = new Clip(); final r = [c.load(Paths.video('setest')), c.n]; add(c); c.update(0.1); r.push(c.n); remove(c, true); c.destroy(); return r; }, [true, 0, 1]);
+	eq('a folder with the wrong case', () -> [File.getContent(Paths.modFolders('data/se-case/mixed.txt')), File.getContent(Paths.modFolders('data/se-case/none.txt'))], ['found', null]);
 	eq('class extends FlxSubState', () -> { final c = new Menu(); final r = c.n; c.destroy(); return r; }, 3);
 }
 
