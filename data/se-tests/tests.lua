@@ -333,6 +333,71 @@ end, 1, function() got.sample = nil setPropertyFromClass('flixel.FlxG', 'sound.v
 W('makeLuaVisualizer', function() makeLuaVisualizer('vi', 10, 20, 160, 90, 8, 'FF0000') setObjectCamera('vi', 'hud') addLuaSprite('vi', true) end, 1, function()
 	local r = {getProperty('vi.length'), got.top > 0 and got.top <= 90, getProperty('vi.members[0].color')} removeLuaSprite('vi') return r
 end, {8, true, -65536})
+----------------------------------------------------------------- shapes, bars, particles and drawing
+local function props(tag, ...) local r = {} for _, name in ipairs({...}) do r[#r + 1] = getProperty(tag..'.'..name) end return r end
+T('makeLuaPieDial', function() makeLuaPieDial('pd', 5, 6, 20, 'FF0000', true, 5) setProperty('pd.amount', 0.5) addLuaSprite('pd') local r = props('pd', 'x', 'y', 'amount', 'width') removeLuaSprite('pd') return r end, {5, 6, 0.5, 40})
+T('makeLuaRadialGauge', function() makeLuaRadialGauge('rg', 5, 6, nil, 20) makeLuaRadialGauge('ri', 0, 0, 'setest') setProperty('rg.amount', 0.25) addLuaSprite('rg') local r = {getProperty('rg.amount'), getProperty('rg.width'), getProperty('ri.width')} removeLuaSprite('rg') removeLuaSprite('ri') return r end, {0.25, 40, 64})
+W('makeLuaStarField', function() makeLuaStarField('s2', 1, 2, 200, 100, 30) makeLuaStarField('s3', 0, 0, 0, 0, 30, true) setObjectCamera('s2', 'other') addLuaSprite('s2', true) addLuaSprite('s3') end, 0.2, function() local r = {getProperty('s2.width'), getProperty('s3.width') == screenWidth} removeLuaSprite('s2') removeLuaSprite('s3') return r end, {200, true})
+W('makeLuaSliceSprite', function() makeLuaSliceSprite('sl', 'setest', 5, 6, 200, 100, 8, 8, 16, 16) setObjectCamera('sl', 'other') addLuaSprite('sl', true) end, 0.1, function() local r = props('sl', 'x', 'y', 'width', 'height') removeLuaSprite('sl') return r end, {5, 6, 200, 100})
+W('makeLuaTiledSprite', function() makeLuaTiledSprite('ti', 'setest', 5, 6, 300, 90) setProperty('ti.scrollX', 12) setObjectCamera('ti', 'other') addLuaSprite('ti', true) end, 0.1, function() local r = props('ti', 'x', 'y', 'width', 'height', 'scrollX') removeLuaSprite('ti') return r end, {5, 6, 300, 90, 12})
+W('makeLuaClothSprite', function() makeLuaClothSprite('cl', 'setest', 300, 100, 4, 4, 'left') setProperty('cl.meshVelocity.y', 100) setObjectCamera('cl', 'other') addLuaSprite('cl', true) end, 0.3, function() local r = props('cl', 'x', 'columns', 'meshVelocity.y') removeLuaSprite('cl') return r end, {300, 4, 100})
+T('makeLuaGradient', function() makeLuaGradient('gr', 5, 6, 20, 30, {'FF0000', '0000FF'}) addLuaSprite('gr') local r = {getProperty('gr.width'), getProperty('gr.height'), getPixelColor('gr', 2, 0) ~= getPixelColor('gr', 2, 29)} removeLuaSprite('gr') return r end, {20, 30, true})
+W('makeLuaArrow/Lightning/Donut/Grid', function()
+	makeLuaArrow('ar', 300, 100, 200, 150, 'FF0000') makeLuaLightning('li', 10, 20, 100, 200) makeLuaDonut('do', 30, 40, 50, 20, '00FF00') makeLuaGrid('gd', 5, 6, 20, 10, 3, 4)
+	for _, tag in ipairs({'ar', 'li', 'do', 'gd'}) do setObjectCamera(tag, 'other') addLuaSprite(tag, true) end
+end, 0.2, function() local r = {getProperty('ar.x'), getProperty('ar.y'), getProperty('li.x'), getProperty('do.y'), getProperty('gd.width') >= 60} for _, tag in ipairs({'ar', 'li', 'do', 'gd'}) do removeLuaSprite(tag) end return r end, {200, 100, 10, 40, true})
+T('makeLuaBar', function() makeLuaBar('br', 5, 6, 80, 12, '000000', 'FF0000', 'right_to_left', 10, 20) addLuaSprite('br') local full = getProperty('br.value') setProperty('br.value', 15) local r = {full, getProperty('br.percent'), getProperty('br.width'), getProperty('br.height')} removeLuaSprite('br') return r end, {20, 50, 80, 12})
+T('makeLuaImageBar', function() makeLuaImageBar('bi', 5, 6, 'setest', 'setest', 'bottom_to_top') addLuaSprite('bi') local r = props('bi', 'value', 'width', 'height') removeLuaSprite('bi') return r end, {100, 64, 32})
+W('every direction of a bar', function() for i, way in ipairs({'left_to_right', 'right_to_left', 'top_to_bottom', 'bottom_to_top', 'horizontal_inside_out', 'horizontal_outside_in', 'vertical_inside_out', 'vertical_outside_in'}) do makeLuaBar('b'..i, 0, i * 20, 80, 12, '000000', 'FF0000', way) addLuaSprite('b'..i) setProperty('b'..i..'.value', 30) end end, 0.1, function() local r = getProperty('b8.percent') for i = 1, 8 do removeLuaSprite('b'..i) end return r end, 30)
+W('makeLuaEmitter/startLuaEmitter', function()
+	makeLuaEmitter('em', 100, 100, 'setest', 20) setProperty('em.width', 300) setProperty('em.launchAngle.min', 80) setProperty('em.speed.start.max', 200) setProperty('em.lifespan.min', 0.2) setProperty('em.lifespan.max', 0.2) setProperty('em.scale.start.min.x', 0.5) setProperty('em.acceleration.start.min.y', 50) setProperty('em.alpha.end.min', 0)
+	setObjectCamera('em', 'other') addLuaSprite('em', true) got.started = startLuaEmitter('em', false, 0.02)
+end, 0.5, function() return {got.started, getProperty('em.emitting'), getProperty('em.length') > 3, getProperty('em.width'), getProperty('em.launchAngle.min'), getProperty('em.scale.start.min.x'), getProperty('em.camera') ~= nil} end, {true, true, true, 300, 80, 0.5, true})
+W('stopLuaEmitter', function() got.stopped = stopLuaEmitter('em') end, 0.5, function() local r = {got.stopped, getProperty('em.emitting'), callMethod('em.countLiving', {})} removeLuaSprite('em') r[4] = getProperty('em.x') == nil r[5] = startLuaEmitter('em') r[6] = stopLuaEmitter('s') return r end, {true, false, 0, true, false, false})
+W('an explosion of particles', function() makeLuaEmitter('ex', 100, 100, nil, 12, 'FF0000') addLuaSprite('ex', true) startLuaEmitter('ex', true, 0, 5) end, 0.1, function() local r = {callMethod('ex.countLiving', {}), getProperty('ex.emitting')} removeLuaSprite('ex') return r end, {5, false})
+T('makeLuaCanvas and drawing', function()
+	makeLuaCanvas('ca', 5, 6, 100, 80) addLuaSprite('ca')
+	local r = {getPixelColor('ca', 10, 10)}
+	canvasRect('ca', 0, 0, 40, 40, 'FF0000') r[2] = getPixelColor('ca', 10, 10)
+	canvasCircle('ca', 70, 20, 15, '00FF00') r[3] = getPixelColor('ca', 70, 20)
+	canvasEllipse('ca', 50, 45, 40, 30, '0000FF') r[4] = getPixelColor('ca', 70, 60)
+	canvasTriangle('ca', 0, 45, 30, 'FFFF00') r[5] = getPixelColor('ca', 17, 70)
+	canvasPolygon('ca', {0, 0, 20, 0, 0, 20}, 'FF00FF') r[6] = getPixelColor('ca', 3, 3)
+	canvasLine('ca', 0, 42, 100, 42, 'FFFFFF', 4) r[7] = getPixelColor('ca', 45, 42)
+	canvasRect('ca', 0, 0, 40, 40, 'FF0000', 6, '0000FF', 4) r[8] = getPixelColor('ca', 20, 1)
+	r[9] = clearCanvas('ca') r[10] = getPixelColor('ca', 10, 10) r[11] = canvasLine('nothing', 0, 0, 1, 1)
+	removeLuaSprite('ca') return r
+end, {0, -65536, -16711936, -16776961, -256, -65281, -1, -16776961, true, 0, false})
+----------------------------------------------------------------- effects and filters
+W('makeLuaEffectSprite/addSpriteEffect', function()
+	sheet('fxs') playAnim('fxs', 'walk') got.fx = {makeLuaEffectSprite('fx', 'fxs')} setObjectCamera('fx', 'other') addLuaSprite('fx', true)
+	for _, name in ipairs({'wave', 'glitch', 'outline', 'rainbow', 'shake', 'trail'}) do table.insert(got.fx, addSpriteEffect('fx', name)) end
+	table.insert(got.fx, addSpriteEffect('fx', 'wave', {strength = 4, speed = 1})) table.insert(got.fx, addSpriteEffect('fx', 'outline', {color = 'FF0000', thickness = 3}))
+end, 0.4, function() return {got.fx, getProperty('fxs.visible'), getProperty('fx.effects.length'), addSpriteEffect('fx', 'nothing'), addSpriteEffect('s', 'wave')} end, {{true, true, true, true, true, true, true, true, true}, false, 8, false, false})
+T('removeSpriteEffects', function() local r = {removeSpriteEffects('fx'), getProperty('fx.effects.length'), removeSpriteEffects('s'), makeLuaEffectSprite('f2', 'nobody')} removeLuaSprite('fx') removeLuaSprite('fxs') return r end, {true, 0, false, false})
+T('addCameraFilter/removeCameraFilter', function()
+	local count = 'return game.camOther.filters == null ? 0 : game.camOther.filters.length;'
+	addShaderToCam('other', 'setest')
+	local r = {addCameraFilter('blur', 'other', 'blur', {blurX = 2}), addCameraFilter('glow', 'other', 'glow'), addCameraFilter('blur', 'other', 'dropshadow', {color = 'FF0000', distance = 8})}
+	r[4] = addCameraFilter('gray', 'other', 'colormatrix', {matrix = {0.3, 0.6, 0.1, 0, 0, 0.3, 0.6, 0.1, 0, 0, 0.3, 0.6, 0.1, 0, 0, 0, 0, 0, 1, 0}})
+	r[5] = addCameraFilter('bad', 'other', 'colormatrix') r[6] = addCameraFilter('bad', 'other', 'nothing') r[7] = runHaxeCode(count)
+	r[8] = removeCameraFilter('blur') r[9] = removeCameraFilter('blur') r[10] = runHaxeCode(count)
+	removeCameraFilter('glow') removeCameraFilter('gray') r[11] = runHaxeCode(count) clearCamShaders('other') return r
+end, {true, true, true, true, false, false, 4, true, false, 3, 1})
+W('setSpriteFilter', function() sheet('sf') playAnim('sf', 'walk') got.width = getProperty('sf.width') got.x = getProperty('sf.x') got.sf = {setSpriteFilter('sf', 'glow', {color = 'FFCC00', blurX = 6, blurY = 6}), setSpriteFilter('sf', 'blur'), setSpriteFilter('sf', 'nothing'), setSpriteFilter('nobody', 'blur')} end, 0.2,
+	function() return {got.sf, getProperty('sf.width') == got.width, getProperty('sf.animation.curAnim.name'), runHaxeCode("return Type.getClassName(Type.getClass(game.modchartSprites.get('sf').frames));")} end, {{true, true, false, false}, true, 'walk', 'flixel.graphics.frames.FlxFilterFrames'})
+T('removeSpriteFilter', function() local r = {removeSpriteFilter('sf'), removeSpriteFilter('sf'), getProperty('sf.width') == got.width, getProperty('sf.x') == got.x} removeLuaSprite('sf') return r end, {true, false, true, true})
+----------------------------------------------------------------- moving along paths, flickering
+W('doTweenCircle', function() sprite('mo', 0, 0) got.mo = {doTweenCircle('mc', 'mo', 300, 200, 50, 0, true, 0.2), doTweenCircle('mx', 'nobody', 0, 0, 5)} end, 0.5, function() return {got.mo, getProperty('mo.x'), getProperty('mo.y'), got['tween mc']} end, {{true, false}, 350, 200, true})
+W('doTweenPath', function() got.mo = {doTweenPath('mp', 'mo', {0, 0, 50, 60, 70, 80}, 0.2), doTweenPath('mx', 'mo', {0, 0}), doTweenPath('mx', 'mo', {0, 0, 1, 1}, 1, 'linear', true)} end, 0.5, function() return {got.mo, getProperty('mo.x'), getProperty('mo.y'), got['tween mp']} end, {{true, false, false}, 70, 80, true})
+W('doTweenPath, curved', function() doTweenPath('mq', 'mo', {0, 0, 100, 0, 100, 100}, 0.2, 'quadOut', true) end, 0.5, function() return {getProperty('mo.x'), getProperty('mo.y'), got['tween mq']} end, {100, 100, true})
+W('doTweenShake', function() got.ox = getProperty('mo.offset.x') got.mo = doTweenShake('ms', 'mo', 0.1, 0.2, 'x') end, 0.5, function() return {got.mo, getProperty('mo.offset.x') == got.ox, got['tween ms']} end, {true, true, true})
+W('flickerObject', function() got.fl = {flickerObject('mo', 0.2, 0.02, false), flickerObject('nobody')} end, 0.5, function() return {got.fl, getProperty('mo.visible')} end, {{true, false}, false})
+W('stopFlicker', function() setProperty('mo.visible', true) flickerObject('mo', 0, 0.02) got.fl = {stopFlicker('mo'), stopFlicker('nobody')} got.vis = getProperty('mo.visible') end, 0.2, function() local r = {got.fl, getProperty('mo.visible') == got.vis} removeLuaSprite('mo') return r end, {{true, false}, true})
+----------------------------------------------------------------- more about sounds
+T('sound pan and loop', function() playSound('setest', 0.1, 'pan') local r = {setSoundPan('pan', -0.5), getSoundPan('pan'), setSoundLoop('pan', true), runHaxeCode("return game.modchartSounds.get('pan').looped;"), setSoundPan('nothing', 1), setSoundLoop('nothing', true), getSoundPan('nothing')} stopSound('pan') return r end, {true, -0.5, true, true, false, false, 0})
+T('pan of the music', function() local before = getSoundPan() setSoundPan(nil, 0.5) local r = {getSoundPan(), runHaxeCode('return FlxG.sound.music.pan;')} setSoundPan(nil, before) return r end, {0.5, 0.5})
+T('assignSubtitles', function() playSound('setest', 0.1, 'sub') local on = getPropertyFromClass('backend.ClientPrefs', 'data.subtitles') local r = {assignSubtitles('nothing', 'sub') == on, assignSubtitles('nothing', 'no sound')} stopSound('sub') return r end, {true, false})
 ----------------------------------------------------------------- the window and the device
 W('window title, position and size', function() got.window = {getWindowTitle(), getWindowX(), getWindowY(), getWindowWidth(), getWindowHeight()} setWindowTitle('SE Tests ş') setWindowPosition(20, 30) setWindowSize(640, 360) end, 0.5, function()
 	local r = {getWindowTitle(), getWindowWidth(), getWindowHeight()}
@@ -343,6 +408,25 @@ T('window fullscreen, borderless, screen', function() setWindowBorderless(true) 
 T('vibrate/vibratePattern', function() vibrate() vibrate(0.05, 0.2, 0.5, 0) vibratePattern({0.05, 0.05, 0.05}, {1, 0, 1}) return true end, true)
 T('battery', function() local p = getBatteryPercent() return {p >= -1 and p <= 100, type(isCharging())} end, {true, 'boolean'})
 T('clipboard', function() local before = getClipboard() setClipboard('SE Tests') local now = getClipboard() setClipboard(before) return now end, 'SE Tests')
+T('vibrateRamp', function() vibrateRamp(0.1, 0.2, 0.05) return true end, true)
+T('the device', function() return {type(getDeviceModel()), type(getDeviceVendor()), #getPlatformName() > 0, type(getPlatformVersion()), #getDeviceFormFactor() > 0, isChromebook(), isDeXMode(), isGooglePlayOnPC()} end, {'string', 'string', true, 'string', true, false, false, false})
+T('the system', function() local all = getPreferredLanguages() local theme = getSystemTheme() return {type(all), getSystemLanguage() == (all[1] or ''), theme == 'light' or theme == 'dark' or theme == 'unknown'} end, {'table', true, true})
+T('getSensorData', function() local a, g = getSensorData(), getSensorData('gyroscope') return {a == nil or #a == 3, g == nil or #g == 3} end, {true, true})
+T('setScreenTimeout', function() local get = 'return lime.system.System.allowScreenTimeout;' local before = runHaxeCode(get) setScreenTimeout(false) local r = runHaxeCode(get) setScreenTimeout(before) return r end, false)
+T('openURL, only web pages', function() return {openURL('file:///etc/passwd'), openURL('calc.exe'), openURL('javascript:x')} end, {false, false, false})
+T('gamepad light and rumble, with none', function() local light = setGamepadLight('FF0000') setGamepadLight() return {type(light), gamepadRumble(0, 1, 1), gamepadRumbleTriggers(0, 1, 1, 50)} end, {'boolean', false, false})
+T('gestures', function()
+	got.gestures = {}
+	for _, name in ipairs({'Start', 'Move', 'End', 'Cancel'}) do _G['onGesture'..name] = function(type, x, y, magnification, rotation, panX, panY) table.insert(got.gestures, {name, type, x, y, magnification, rotation, panX, panY}) end end
+	runHaxeCode([[
+		import lime.ui.Gesture;
+		var gesture = new Gesture();
+		gesture.type = Type.createEnum(Type.resolveEnum('lime.ui.GestureType'), 'PAN');
+		gesture.x = 1; gesture.y = 2; gesture.magnification = 3; gesture.rotation = 4; gesture.panTranslationX = 5; gesture.panTranslationY = 6;
+		for (event in [Gesture.onStart, Gesture.onMove, Gesture.onEnd, Gesture.onCancel]) event.dispatch(gesture);
+	]])
+	return got.gestures
+end, {{'Start', 'pan', 1, 2, 3, 4, 5, 6}, {'Move', 'pan', 1, 2, 3, 4, 5, 6}, {'End', 'pan', 1, 2, 3, 4, 5, 6}, {'Cancel', 'pan', 1, 2, 3, 4, 5, 6}})
 ----------------------------------------------------------------- os and io
 T('os: files and variables', function() local name = os.tmpname() local f = io.open(name, 'w') f:write('x') f:close() local moved = os.rename(name, name..'b') return {moved, os.remove(name..'b'), os.remove(name..'b') == nil, os.getenv('SE_NOT_THERE') == nil, type(os.getenv('PATH') or ''), type(os.time())} end, {true, true, true, true, 'string', 'number'})
 T('io: writing and reading', function()
